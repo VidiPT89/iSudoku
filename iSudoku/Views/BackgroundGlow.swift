@@ -70,7 +70,7 @@ struct ScreenScaffold<Content: View>: View {
                 HStack {
                     CircleIconButton(systemName: "chevron.left", label: loc.t("backToMenu"), action: onBack)
                     Text(title)
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.scaled(18, .bold))
                         .foregroundColor(Theme.text)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -106,7 +106,7 @@ struct StatTile: View {
     var body: some View {
         VStack(spacing: 4) {
             Text(value).font(.system(.title2, design: .rounded, weight: .bold)).foregroundColor(Theme.accent)
-            Text(label).font(.system(.caption, weight: .medium)).foregroundColor(Theme.textDim)
+            Text(label).font(.system(.caption, weight: .medium)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .cardStyle()
@@ -133,15 +133,27 @@ struct FooterCredits: View {
             Text("David Arsénio Martins")
                 .fontWeight(.semibold)
                 .foregroundColor(Theme.text)
-            Link("ividi.dev", destination: URL(string: "https://ividi.dev/")!)
-                .foregroundColor(Theme.accent)
-            Link("GitHub", destination: URL(string: "https://github.com/VidiPT89/")!)
-                .foregroundColor(Theme.accent)
-            Link(loc.t("privacy"), destination: URL(string: "https://github.com/VidiPT89/iSudoku/blob/main/PRIVACY.md")!)
-                .foregroundColor(Theme.textDim)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { links }
+                VStack(spacing: 0) { links }
+            }
         }
-        .font(.system(size: 12))
+        .font(.scaled(12))
         .padding(.bottom, 14)
+    }
+
+    @ViewBuilder
+    private var links: some View {
+        link("ividi.dev", "https://ividi.dev/")
+        link("GitHub", "https://github.com/VidiPT89/")
+        link(loc.t("privacy"), "https://github.com/VidiPT89/iSudoku/blob/main/PRIVACY.md")
+    }
+
+    private func link(_ title: String, _ url: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            Text(title).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .foregroundColor(Theme.accent)
     }
 }
 

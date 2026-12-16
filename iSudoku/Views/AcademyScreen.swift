@@ -16,7 +16,7 @@ struct AcademyScreen: View {
                 HStack {
                     CircleIconButton(systemName: "chevron.left", label: loc.t("backToMenu"), action: onBack)
                     Text(loc.t("academy"))
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.scaled(18, .bold))
                         .foregroundColor(Theme.text)
                     Spacer()
                 }
@@ -26,7 +26,7 @@ struct AcademyScreen: View {
                 ScrollView {
                     VStack(spacing: 12) {
                         Text(loc.t("academySubtitle"))
-                            .font(.system(size: 13))
+                            .font(.scaled(13))
                             .foregroundColor(Theme.textDim)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -69,7 +69,7 @@ private struct LessonCard: View {
                         .font(.system(.headline))
                         .foregroundColor(Theme.text)
                     Text(loc.t("tier\(lesson.tier)").uppercased())
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.scaled(10, .bold))
                         .tracking(1)
                         .foregroundColor(Theme.textFaint)
                     Spacer()
@@ -109,7 +109,7 @@ private struct LessonCard: View {
 
     private func badge(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .bold))
+            .font(.scaled(11, .bold))
             .foregroundColor(Theme.bg)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)

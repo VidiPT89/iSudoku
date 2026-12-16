@@ -30,7 +30,7 @@ struct SplashView: View {
                     .offset(y: appeared || reduceMotion ? 0 : 12)
 
                 Text(loc.t("menuSubtitle"))
-                    .font(.system(size: 16))
+                    .font(.scaled(16))
                     .foregroundColor(Theme.textDim)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
@@ -38,17 +38,17 @@ struct SplashView: View {
 
                 VStack(spacing: 4) {
                     Text(loc.t("developedBy"))
-                        .font(.system(size: 13))
+                        .font(.scaled(13))
                         .foregroundColor(Theme.textFaint)
                     Text("David Arsénio Martins")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.scaled(15, .semibold))
                         .foregroundColor(Theme.text)
                     HStack(spacing: 6) {
                         Link("ividi.dev", destination: URL(string: "https://ividi.dev/")!)
                         Text("·").foregroundColor(Theme.textFaint)
                         Link("github.com/VidiPT89", destination: URL(string: "https://github.com/VidiPT89/")!)
                     }
-                    .font(.system(size: 13))
+                    .font(.scaled(13))
                     .foregroundColor(Theme.accent)
                 }
                 .padding(.top, 18)
@@ -57,7 +57,7 @@ struct SplashView: View {
                 Spacer()
 
                 Text(loc.t("tapToContinue"))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.scaled(13, .medium))
                     .foregroundColor(Theme.textFaint)
                     .padding(.bottom, 30)
                     .opacity(appeared ? 0.8 : 0)

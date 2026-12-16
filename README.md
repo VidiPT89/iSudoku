@@ -17,7 +17,7 @@
 - 🧠 Difficulty graded by human technique, never by guessing: Easy and Medium are solvable with singles alone; Hard always needs pointing/claiming candidates or naked pairs, and those are always enough; Expert and the expert challenge levels are always solvable by logic, up to Swordfish
 - ↩️ Undo for the last 200 moves, including after resuming a saved game
 - 🎬 Smooth SwiftUI animations on digit entry and hint reveal
-- 📅 **Daily puzzle**: the date is the seed, so everyone gets the same board without a server. Easier on Monday, Expert at the weekend, with a current and best streak and a calendar of solved days
+- 📅 **Daily puzzle**: the date is the seed, so everyone gets the same board without a server. Easier on Monday, Expert at the weekend, with a current and best streak, a calendar of solved days and a result to share
 - 🧭 After a win, the techniques that puzzle needed and the lesson worth practising next
 - 💾 Autosaves mid-game, one save per mode: a challenge or the daily puzzle never replaces the game behind "Continue"
 - 🏆 Local statistics: wins, best and average time and fewest hints per difficulty, challenge stars, daily streaks and techniques mastered (no backend)
@@ -50,7 +50,7 @@ iSudoku/
 │   │   └── SudokuCell.swift     # Cell model + difficulty clue/hint tiers
 │   ├── Engine/
 │   │   ├── SudokuGenerator.swift # Randomized full-grid fill + hole digging
-│   │   ├── SudokuSolver.swift     # Bitmask MRV solution counter and conflict scan
+│   │   ├── SudokuSolver.swift     # Placement rules and conflict scan
 │   │   ├── Techniques.swift       # Human techniques from singles to Swordfish, grading, hint planning
 │   │   ├── Academy.swift          # Lessons, drill generation/checking, mastery progress (UserDefaults)
 │   │   ├── GameEngine.swift        # Board state, dispatch results, undo stack, hints

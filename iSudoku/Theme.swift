@@ -73,3 +73,26 @@ enum Theme {
         #endif
     }
 }
+
+extension Font {
+    /// A size that follows the Dynamic Type setting on iOS. macOS has no such setting and its
+    /// text styles are much smaller, so there the size is used as it is.
+    static func scaled(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        #if os(iOS)
+        let style: Font.TextStyle
+        switch size {
+        case ...11: style = .caption2
+        case ...12: style = .caption
+        case ...13: style = .footnote
+        case ...15: style = .subheadline
+        case ...16: style = .callout
+        case ...17: style = .body
+        case ...20: style = .title3
+        default: style = .title2
+        }
+        return .system(style, weight: weight)
+        #else
+        return .system(size: size, weight: weight)
+        #endif
+    }
+}

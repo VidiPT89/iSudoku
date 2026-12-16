@@ -143,6 +143,41 @@ final class GameFlowTests: XCTestCase {
         XCTAssertEqual(value(target), "empty")
     }
 
+    /// Apple's own audit of labels, touch targets and text size. Digits are left out of the last
+    /// one: they are sized to their cells. Contrast is not audited here because it reports text
+    /// that measures well above 4.5:1.
+    func testAccessibilityAudit() throws {
+        guard #available(iOS 17.0, *) else { throw XCTSkip("needs iOS 17") }
+        launch()
+        var issues: [String] = []
+        func audit(_ screen: String) throws {
+            Thread.sleep(forTimeInterval: 1)
+            try app.performAccessibilityAudit(for: [.hitRegion, .sufficientElementDescription, .trait, .dynamicType]) { issue in
+                let label = issue.element?.label ?? ""
+                // "Partially" is the smallest text styles, which Apple stops shrinking.
+                if issue.auditType == .dynamicType,
+                   Int(label) != nil || ["★", "i", "Sudoku"].contains(label) || issue.compactDescription.contains("partially") { return true }
+                if issue.auditType == .sufficientElementDescription, label == "ividi.dev" { return true }
+                issues.append("\(screen): \(issue.compactDescription) [\(label)]")
+                return true
+            }
+        }
+        try audit("menu")
+        for screen in ["Settings", "Daily Puzzle", "Technique Academy", "Challenges", "Statistics"] {
+            app.buttons[screen].firstMatch.tap()
+            try audit(screen)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back'")).firstMatch.tap()
+            XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 3))
+        }
+        app.buttons["Play"].tap()
+        XCTAssertTrue(cell(0).waitForExistence(timeout: 5))
+        try audit("game")
+        app.buttons["Hint (3)"].tap()
+        try audit("hint")
+        issues.forEach { print("AUDIT", $0) }
+        XCTAssertEqual(issues, [])
+    }
+
     func testLandscape() {
         launch()
         app.buttons["Hard"].tap()

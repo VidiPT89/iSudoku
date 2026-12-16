@@ -34,6 +34,16 @@ final class Localization: ObservableObject {
     /// For dates, and so VoiceOver reads the texts with the right voice.
     var locale: Locale { Locale(identifier: lang == .pt ? "pt-PT" : "en") }
 
+    /// A day number of DailyPuzzle, written out.
+    func day(_ number: Int, _ style: Date.FormatStyle) -> String {
+        var style = style
+        style.timeZone = TimeZone(identifier: "UTC")!
+        style.locale = locale
+        return Date(timeIntervalSince1970: Double(number) * 86_400).formatted(style)
+    }
+
+    func dayAndMonth(_ number: Int) -> String { day(number, Date.FormatStyle().day().month(.wide)) }
+
     func t(_ key: String) -> String {
         strings[lang]?[key] ?? academyStrings[lang]?[key] ?? key
     }
@@ -130,7 +140,6 @@ final class Localization: ObservableObject {
             "moves": "Jogadas",
             "hintsLeft": "Dicas",
             "noHintsLeft": "Sem mais dicas disponíveis.",
-            "nothingToUndo": "Nada para anular.",
             "sound": "Som",
             "reveal": "Revelar",
             "lineRow": "linha {n}", "lineCol": "coluna {n}",
@@ -183,6 +192,8 @@ final class Localization: ObservableObject {
             "bestStreak": "Melhor sequência",
             "confirmRestartDailyTitle": "Recomeçar o Puzzle?",
             "back": "Voltar",
+            "shareResult": "Partilhar resultado",
+            "dailyShareText": "iSudoku, puzzle de {date}\n⏱ {time} · 💡 Dicas: {hints} · 🔥 Dias seguidos: {streak}\nhttps://apps.apple.com/app/id6827277279",
             "dailyPending": "Ficou por acabar o puzzle de {date}. Podes terminá-lo e ainda conta para esse dia.",
             "dailyPendingContinue": "Continuar esse puzzle",
             "confirmReplaceDailyBody": "Se começares o puzzle de hoje, perdes o que ficou por acabar.",
@@ -281,7 +292,6 @@ final class Localization: ObservableObject {
             "moves": "Moves",
             "hintsLeft": "Hints",
             "noHintsLeft": "No more hints available.",
-            "nothingToUndo": "Nothing to undo.",
             "sound": "Sound",
             "reveal": "Reveal",
             "lineRow": "row {n}", "lineCol": "column {n}",
@@ -334,6 +344,8 @@ final class Localization: ObservableObject {
             "bestStreak": "Best streak",
             "confirmRestartDailyTitle": "Restart the Puzzle?",
             "back": "Back",
+            "shareResult": "Share result",
+            "dailyShareText": "iSudoku, puzzle of {date}\n⏱ {time} · 💡 Hints: {hints} · 🔥 Day streak: {streak}\nhttps://apps.apple.com/app/id6827277279",
             "dailyPending": "You left the puzzle of {date} unfinished. You can still finish it, and it counts for that day.",
             "dailyPendingContinue": "Continue that puzzle",
             "confirmReplaceDailyBody": "Starting today's puzzle loses the one you left unfinished.",

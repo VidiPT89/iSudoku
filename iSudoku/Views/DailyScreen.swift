@@ -22,7 +22,7 @@ struct DailyScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 12) {
-                Text(longDate).font(.system(.headline)).foregroundColor(Theme.text)
+                Text(longDate).font(.system(.headline)).foregroundColor(Theme.text).multilineTextAlignment(.center)
                 if let difficulty = DailyPuzzle.difficulty(key: today) {
                     Text(loc.t(difficulty.rawValue)).font(.system(.subheadline, weight: .semibold)).foregroundColor(Theme.accent)
                 }
@@ -46,7 +46,7 @@ struct DailyScreen: View {
 
             if let savedDay, savedDay != today, let number = DailyPuzzle.dayNumber(key: savedDay) {
                 VStack(spacing: 12) {
-                    Text(loc.fill("dailyPending", ["date": text(number, Date.FormatStyle().day().month(.wide))]))
+                    Text(loc.fill("dailyPending", ["date": loc.dayAndMonth(number)]))
                         .font(.system(.footnote))
                         .foregroundColor(Theme.textDim)
                         .fixedSize(horizontal: false, vertical: true)
@@ -67,15 +67,8 @@ struct DailyScreen: View {
 
     private var todayNumber: Int { DailyPuzzle.dayNumber(key: today) ?? 0 }
 
-    private func text(_ day: Int, _ style: Date.FormatStyle) -> String {
-        var style = style
-        style.timeZone = TimeZone(identifier: "UTC")!
-        style.locale = loc.locale
-        return Date(timeIntervalSince1970: Double(day) * 86_400).formatted(style)
-    }
-
     private var longDate: String {
-        text(todayNumber, Date.FormatStyle().weekday(.wide).day().month(.wide)).capitalizedFirst
+        loc.day(todayNumber, Date.FormatStyle().weekday(.wide).day().month(.wide)).capitalizedFirst
     }
 
     /// Whole weeks, Monday first, ending with the current one.
@@ -84,7 +77,7 @@ struct DailyScreen: View {
         return VStack(spacing: 8) {
             HStack(spacing: 4) {
                 ForEach(0..<7, id: \.self) { i in
-                    Text(text(monday + i, Date.FormatStyle().weekday(.narrow)))
+                    Text(loc.day(monday + i, Date.FormatStyle().weekday(.narrow)))
                         .font(.system(.caption, weight: .semibold))
                         .foregroundColor(Theme.textFaint)
                         .frame(maxWidth: .infinity)
@@ -102,13 +95,13 @@ struct DailyScreen: View {
     private func day(_ number: Int) -> some View {
         let done = progress.results[DailyPuzzle.key(dayNumber: number)] != nil
         let isToday = number == todayNumber
-        return Text(text(number, Date.FormatStyle().day()))
+        return Text(loc.day(number, Date.FormatStyle().day()))
             .font(.system(.subheadline, weight: done || isToday ? .bold : .regular))
             .foregroundColor(done ? Theme.bg : number > todayNumber ? Theme.textFaint.opacity(0.5) : Theme.textDim)
             .frame(maxWidth: .infinity, minHeight: 36)
             .background(RoundedRectangle(cornerRadius: 8).fill(done ? Theme.accent : Color.clear))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(isToday ? Theme.accent : Color.clear, lineWidth: 1.5))
-            .accessibilityLabel(text(number, Date.FormatStyle().day().month(.wide)))
+            .accessibilityLabel(loc.dayAndMonth(number))
             .accessibilityValue(loc.t(done ? "dailyDoneShort" : "dailyNotDone"))
             .accessibilityHidden(number > todayNumber)
     }

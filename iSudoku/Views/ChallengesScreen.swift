@@ -38,7 +38,7 @@ struct ChallengesScreen: View {
                 header
                 summary
                 Text(loc.t("challengesSubtitle"))
-                    .font(.system(size: 13))
+                    .font(.scaled(13))
                     .foregroundColor(Theme.textDim)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
@@ -87,7 +87,7 @@ struct ChallengesScreen: View {
         HStack {
             CircleIconButton(systemName: "chevron.left", label: loc.t("backToMenu"), action: onBack)
             Text(loc.t("challengesTitle"))
-                .font(.system(size: 18, weight: .bold))
+                .font(.scaled(18, .bold))
                 .foregroundColor(Theme.text)
             Spacer()
         }
@@ -112,10 +112,10 @@ private struct SummaryStat: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(label.uppercased())
-                .font(.system(size: 11, weight: .bold))
+                .font(.scaled(11, .bold))
                 .foregroundColor(Theme.textFaint)
             Text(value)
-                .font(.system(size: 22, weight: .bold))
+                .font(.scaled(22, .bold))
                 .foregroundColor(Theme.accent)
         }
     }
@@ -157,12 +157,12 @@ private struct LevelTile: View {
                 if unlocked {
                     VStack(spacing: 3) {
                         Text("\(level)")
-                            .font(.system(size: 19, weight: .bold))
+                            .font(.scaled(19, .bold))
                             .foregroundColor(Theme.text)
                         HStack(spacing: 1) {
                             ForEach(1...3, id: \.self) { i in
                                 Text("★")
-                                    .font(.system(size: 10))
+                                    .font(.scaled(10))
                                     .foregroundColor(i <= stars ? band : Theme.textFaint)
                             }
                         }
@@ -173,6 +173,7 @@ private struct LevelTile: View {
                 }
             }
             .aspectRatio(1, contentMode: .fit)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the tile does not grow
         }
         .buttonStyle(.plain)
         .disabled(!unlocked)

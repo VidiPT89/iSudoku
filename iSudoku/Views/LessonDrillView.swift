@@ -101,7 +101,7 @@ struct LessonDrillView: View {
             CircleIconButton(systemName: "chevron.left", label: loc.t("backToAcademy"), action: onBack)
             VStack(alignment: .leading, spacing: 1) {
                 Text(loc.t("lesson_\(lesson.rawValue)_Name"))
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.scaled(18, .bold))
                     .foregroundColor(Theme.text)
                 Text(loc.t("tier\(lesson.tier)"))
                     .font(.system(.caption, weight: .medium))

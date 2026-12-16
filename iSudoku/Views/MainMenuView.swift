@@ -34,6 +34,7 @@ struct DifficultyPicker: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(Capsule().fill(selected == value ? Theme.accent : Color.clear))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected == value ? .isSelected : [])
@@ -65,7 +66,7 @@ struct MainMenuView: View {
                 Spacer(minLength: 28)
 
                 Text(loc.t("menuTag"))
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.scaled(12, .bold))
                     .tracking(2)
                     .foregroundColor(Theme.accent)
 

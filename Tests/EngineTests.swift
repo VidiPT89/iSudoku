@@ -145,7 +145,7 @@ enum EngineTests {
             for _ in 0..<5 {
                 let puzzle = SudokuGenerator.generate(difficulty)
                 check(Techniques.solvesLogically(puzzle.given), "\(difficulty) solvable with singles")
-                if let step = Techniques.findSingle(puzzle.given) {
+                if let step = Techniques.findSingle(in: Techniques.candidateMasks(puzzle.given)) {
                     check(puzzle.solution[step.index] == step.digit, "single matches solution")
                 } else { check(false, "single exists") }
             }
@@ -171,7 +171,7 @@ enum EngineTests {
         check(teacher.lastHint?.technique == .wrong && teacher.lastHint?.index == blankCell, "wrong entry fixed first")
         teacher.undo()
         check(teacher.lastHint == nil, "undo clears the explanation")
-        check(Techniques.findSingle(Array(repeating: 0, count: 81)) == nil, "no single on empty grid")
+        check(Techniques.findSingle(in: Techniques.candidateMasks(Array(repeating: 0, count: 81))) == nil, "no single on empty grid")
         // Elimination techniques on hand-made candidate grids.
         var pointing = Array(repeating: 0, count: 81)
         pointing[0] = 1 << 5; pointing[1] = 1 << 5; pointing[5] = (1 << 5) | (1 << 3)

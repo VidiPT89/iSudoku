@@ -52,7 +52,7 @@ struct HowToPlayView: View {
                 HStack {
                     CircleIconButton(systemName: "chevron.left", label: loc.t("backToMenu"), action: onClose)
                     Spacer()
-                    Text(loc.t("htpTitle")).font(.system(size: 17, weight: .semibold)).foregroundColor(Theme.text)
+                    Text(loc.t("htpTitle")).font(.scaled(17, .semibold)).foregroundColor(Theme.text)
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
                 }
@@ -61,42 +61,42 @@ struct HowToPlayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         Text(loc.t("htpIntro"))
-                            .font(.system(size: 15))
+                            .font(.scaled(15))
                             .foregroundColor(Theme.textDim)
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(loc.t("htpRuleTitle")).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
-                            Text(loc.t("htpRuleBody")).font(.system(size: 14)).foregroundColor(Theme.textDim)
+                            Text(loc.t("htpRuleTitle")).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
+                            Text(loc.t("htpRuleBody")).font(.scaled(14)).foregroundColor(Theme.textDim)
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(loc.t("htpGivenTitle")).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
-                            Text(loc.t("htpGivenBody")).font(.system(size: 14)).foregroundColor(Theme.textDim)
+                            Text(loc.t("htpGivenTitle")).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
+                            Text(loc.t("htpGivenBody")).font(.scaled(14)).foregroundColor(Theme.textDim)
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(loc.t("htpConflictTitle")).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
+                            Text(loc.t("htpConflictTitle")).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
                             HStack(alignment: .top, spacing: 16) {
-                                Text(loc.t("htpConflictBody")).font(.system(size: 14)).foregroundColor(Theme.textDim)
+                                Text(loc.t("htpConflictBody")).font(.scaled(14)).foregroundColor(Theme.textDim)
                                 MiniGrid(highlightConflict: true)
                             }
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(loc.t("htpNotesTitle")).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
+                            Text(loc.t("htpNotesTitle")).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
                             HStack(alignment: .top, spacing: 16) {
-                                Text(loc.t("htpNotesBody")).font(.system(size: 14)).foregroundColor(Theme.textDim)
+                                Text(loc.t("htpNotesBody")).font(.scaled(14)).foregroundColor(Theme.textDim)
                                 MiniGrid(showNotes: true)
                             }
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text(loc.t("htpChallengeTitle")).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
-                            Text(loc.t("htpChallengeBody")).font(.system(size: 14)).foregroundColor(Theme.textDim)
+                            Text(loc.t("htpChallengeTitle")).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
+                            Text(loc.t("htpChallengeBody")).font(.scaled(14)).foregroundColor(Theme.textDim)
                         }
 
                         VStack(alignment: .leading, spacing: 12) {
-                            Text(loc.t("htpToolsTitle")).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
+                            Text(loc.t("htpToolsTitle")).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
                             toolRow(loc.t("hint"), loc.t("htpHintTool"))
                             toolRow(loc.t("undo"), loc.t("htpUndoTool"))
                         }
@@ -113,8 +113,8 @@ struct HowToPlayView: View {
 
     private func toolRow(_ title: String, _ body: String) -> some View {
         HStack(alignment: .top, spacing: 6) {
-            Text(title).font(.system(size: 14, weight: .bold)).foregroundColor(Theme.text)
-            Text(": " + body).font(.system(size: 14)).foregroundColor(Theme.textDim)
+            Text(title).font(.scaled(14, .bold)).foregroundColor(Theme.text)
+            Text(": " + body).font(.scaled(14)).foregroundColor(Theme.textDim)
         }
     }
 }

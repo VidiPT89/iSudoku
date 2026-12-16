@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 private enum ModalKind {
@@ -8,6 +9,7 @@ struct GameView: View {
     static let digitFirstKey = "isudoku-digit-first"
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     @AppStorage(SoundManager.enabledKey) private var soundOn = true
     @AppStorage(Self.digitFirstKey) private var digitFirst = false
     @EnvironmentObject var loc: Localization
@@ -76,7 +78,7 @@ struct GameView: View {
                     isNewBestHints: isNewBestHints,
                     summary: summary,
                     onPlayAgain: { performRestart() },
-                    onMenu: { modal = .none; onExit() }
+                    onMenu: { modal = .none; askForReview(); onExit() }
                 ).zIndex(600)
             case .challengeWin:
                 ChallengeWinModalView(
@@ -98,8 +100,9 @@ struct GameView: View {
                     streak: dailyProgress.currentStreak(today: DailyPuzzle.key()),
                     bestStreak: dailyProgress.bestStreak,
                     isToday: engine.dailyKey == DailyPuzzle.key(),
+                    shareText: dailyShareText,
                     summary: summary,
-                    onMenu: { modal = .none; onExit() }
+                    onMenu: { modal = .none; askForReview(); onExit() }
                 ).zIndex(600)
             case .confirmRestart:
                 ConfirmModalView(
@@ -198,6 +201,7 @@ struct GameView: View {
                         .font(.system(.footnote, weight: .semibold))
                         .foregroundColor(Theme.accent)
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -341,6 +345,7 @@ struct GameView: View {
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(RoundedRectangle(cornerRadius: 10).fill(active ? Theme.selectedCellBg : Color.clear))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(active ? Theme.accent : Color.clear, lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -376,8 +381,9 @@ struct GameView: View {
         case .hintRevealed:
             SoundManager.hint()
             persist()
+            announceHint()
         case .hintClue:
-            break
+            announceHint()
         case .hintExhausted:
             showToast(loc.t("noHintsLeft"))
         case .won:
@@ -443,10 +449,6 @@ struct GameView: View {
     }
 
     private func performUndo() {
-        guard engine.canUndo else {
-            showToast(loc.t("nothingToUndo"))
-            return
-        }
         handleResult(engine.undo())
     }
 
@@ -455,13 +457,33 @@ struct GameView: View {
         handleResult(engine.lastHint?.revealed == false ? engine.hint() : engine.clue())
     }
 
+    /// The system decides whether to show its rating request; only worth asking once the player
+    /// has finished a few puzzles.
+    private func askForReview() {
+        let wins = Leaderboard.loadAll().values.reduce(0) { $0 + ($1.wins ?? 0) } + DailyStore.load().results.count
+        if [5, 25, 100].contains(wins) { requestReview() }
+    }
+
+    private var dailyShareText: String {
+        let day = engine.dailyKey.flatMap(DailyPuzzle.dayNumber).map(loc.dayAndMonth) ?? ""
+        return loc.fill("dailyShareText", [
+            "date": day, "time": formattedTime(engine.elapsedSeconds), "hints": "\(engine.hintsUsed)",
+            "streak": "\(dailyProgress.currentStreak(today: DailyPuzzle.key()))",
+        ])
+    }
+
     private func performRestart() {
         modal = .none
         armedDigit = nil
         onNewGame()
     }
 
+    private func announceHint() {
+        if let hint = engine.lastHint { Announcer.say(loc.hintExplanation(hint)) }
+    }
+
     private func showToast(_ message: String) {
+        Announcer.say(message)
         toastID += 1
         let id = toastID
         withAnimation { toastMessage = message }

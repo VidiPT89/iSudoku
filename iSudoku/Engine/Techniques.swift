@@ -58,10 +58,6 @@ enum Techniques {
         return nil
     }
 
-    static func findSingle(_ grid: [Int], onlyIndex: Int? = nil) -> SingleStep? {
-        findSingle(in: candidateMasks(grid), onlyIndex: onlyIndex)
-    }
-
     /// First elimination up to `level` that removes at least one candidate, simplest first.
     static func findElimination(_ masks: [Int], level: TechniqueLevel = .advanced) -> Elimination? {
         var first: Elimination?

@@ -39,17 +39,18 @@ struct TechniqueSummary: View {
     var body: some View {
         if !techniques.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text(loc.t("techniquesUsed")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                Text(loc.t("techniquesUsed")).font(.scaled(13)).foregroundColor(Theme.textDim)
                 Text(techniques.map { loc.t("lesson_\($0.rawValue)_Name") }.joined(separator: " · "))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.scaled(13, .semibold))
                     .foregroundColor(Theme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let practise {
                     Button(action: { onPractise(practise) }) {
                         Label(loc.fill("practiseNext", ["name": loc.t("lesson_\(practise.rawValue)_Name")]), systemImage: "graduationcap")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.scaled(13, .semibold))
                             .foregroundColor(Theme.accent)
                             .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -71,21 +72,24 @@ struct DailyWinModalView: View {
     let bestStreak: Int
     /// False when an earlier day's puzzle was finished after midnight.
     let isToday: Bool
+    let shareText: String
     let summary: TechniqueSummary
     let onMenu: () -> Void
 
     var body: some View {
         ModalOverlay {
             Text("🎉").font(.system(size: 44)).accessibilityHidden(true)
-            Text(loc.t("winTitle")).font(.system(size: 24, weight: .bold)).foregroundColor(Theme.text)
-            Text(loc.t(isToday ? "dailyDone" : "winSubtitle")).font(.system(size: 14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
+            Text(loc.t("winTitle")).font(.scaled(24, .bold)).foregroundColor(Theme.text)
+            Text(loc.t(isToday ? "dailyDone" : "winSubtitle")).font(.scaled(14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
             Text("\(loc.t("time")): \(time) · \(loc.t("finalHints")): \(hintsUsed)")
-                .font(.system(size: 13, weight: .medium)).foregroundColor(Theme.textDim)
+                .font(.scaled(13, .medium)).foregroundColor(Theme.textDim)
             HStack(spacing: 12) {
                 StatTile(label: loc.t("streak"), value: "\(streak)")
                 StatTile(label: loc.t("bestStreak"), value: "\(bestStreak)")
             }
             summary
+            ShareLink(item: shareText) { Label(loc.t("shareResult"), systemImage: "square.and.arrow.up") }
+                .buttonStyle(SecondaryButtonStyle())
             Button(loc.t("back"), action: onMenu).buttonStyle(PrimaryButtonStyle())
         }
     }
@@ -106,8 +110,8 @@ struct WinModalView: View {
     var body: some View {
         ModalOverlay {
             Text("🎉").font(.system(size: 44))
-            Text(loc.t("winTitle")).font(.system(size: 24, weight: .bold)).foregroundColor(Theme.text)
-            Text(loc.t("winSubtitle")).font(.system(size: 14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
+            Text(loc.t("winTitle")).font(.scaled(24, .bold)).foregroundColor(Theme.text)
+            Text(loc.t("winSubtitle")).font(.scaled(14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
 
             HStack(spacing: 20) {
                 statBlock(loc.t("time"), time)
@@ -126,22 +130,22 @@ struct WinModalView: View {
     private var leaderboardBlock: some View {
         VStack(spacing: 8) {
             HStack {
-                Text(loc.t("bestTime")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                Text(loc.t("bestTime")).font(.scaled(13)).foregroundColor(Theme.textDim)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(bestTime).font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.text)
+                    Text(bestTime).font(.scaled(13, .semibold)).foregroundColor(Theme.text)
                     if isNewBestTime {
-                        Text(loc.t("newRecordTime")).font(.system(size: 11, weight: .bold)).foregroundColor(Theme.ok)
+                        Text(loc.t("newRecordTime")).font(.scaled(11, .bold)).foregroundColor(Theme.ok)
                     }
                 }
             }
             HStack {
-                Text(loc.t("bestHints")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                Text(loc.t("bestHints")).font(.scaled(13)).foregroundColor(Theme.textDim)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(bestHints).font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.text)
+                    Text(bestHints).font(.scaled(13, .semibold)).foregroundColor(Theme.text)
                     if isNewBestHints {
-                        Text(loc.t("newRecordHints")).font(.system(size: 11, weight: .bold)).foregroundColor(Theme.ok)
+                        Text(loc.t("newRecordHints")).font(.scaled(11, .bold)).foregroundColor(Theme.ok)
                     }
                 }
             }
@@ -152,8 +156,8 @@ struct WinModalView: View {
 
     private func statBlock(_ label: String, _ value: String) -> some View {
         VStack(spacing: 4) {
-            Text(value).font(.system(size: 16, weight: .bold)).foregroundColor(Theme.accent)
-            Text(label).font(.system(size: 11)).foregroundColor(Theme.textFaint)
+            Text(value).font(.scaled(16, .bold)).foregroundColor(Theme.accent)
+            Text(label).font(.scaled(11)).foregroundColor(Theme.textFaint)
         }
     }
 }
@@ -177,7 +181,7 @@ struct ChallengeWinModalView: View {
         ModalOverlay {
             Text("🎉").font(.system(size: 44))
             Text("\(loc.t("level")) \(level) \(loc.t("levelCompleteSuffix"))")
-                .font(.system(size: 22, weight: .bold))
+                .font(.scaled(22, .bold))
                 .foregroundColor(Theme.text)
 
             HStack(spacing: 6) {
@@ -190,32 +194,32 @@ struct ChallengeWinModalView: View {
 
             if unlockedNext {
                 Text(loc.t("levelUnlocked"))
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.scaled(12, .bold))
                     .foregroundColor(Theme.ok)
             }
 
             VStack(spacing: 8) {
                 HStack {
-                    Text(loc.t("time")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                    Text(loc.t("time")).font(.scaled(13)).foregroundColor(Theme.textDim)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(time).font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.text)
+                        Text(time).font(.scaled(13, .semibold)).foregroundColor(Theme.text)
                         if isNewBestTime {
                             Text(loc.t("newRecordTime"))
-                                .font(.system(size: 11, weight: .bold))
+                                .font(.scaled(11, .bold))
                                 .foregroundColor(Theme.ok)
                         }
                     }
                 }
                 HStack {
-                    Text(loc.t("bestTime")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                    Text(loc.t("bestTime")).font(.scaled(13)).foregroundColor(Theme.textDim)
                     Spacer()
-                    Text(bestTime).font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.text)
+                    Text(bestTime).font(.scaled(13, .semibold)).foregroundColor(Theme.text)
                 }
                 HStack {
-                    Text(loc.t("starsLabel")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                    Text(loc.t("starsLabel")).font(.scaled(13)).foregroundColor(Theme.textDim)
                     Spacer()
-                    Text("\(bestStars) / 3").font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.text)
+                    Text("\(bestStars) / 3").font(.scaled(13, .semibold)).foregroundColor(Theme.text)
                 }
             }
             .padding(14)
@@ -238,8 +242,8 @@ struct ConfirmModalView: View {
 
     var body: some View {
         ModalOverlay {
-            Text(title).font(.system(size: 18, weight: .bold)).foregroundColor(Theme.text)
-            Text(message).font(.system(size: 14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
+            Text(title).font(.scaled(18, .bold)).foregroundColor(Theme.text)
+            Text(message).font(.scaled(14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
             Button(loc.t("confirm"), action: onYes).buttonStyle(PrimaryButtonStyle())
             Button(loc.t("cancel"), action: onCancel).buttonStyle(GhostButtonStyle())
         }
@@ -251,7 +255,7 @@ struct ToastView: View {
 
     var body: some View {
         Text(message)
-            .font(.system(size: 13, weight: .medium))
+            .font(.scaled(13, .medium))
             .foregroundColor(Theme.text)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
