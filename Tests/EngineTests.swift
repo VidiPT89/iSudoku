@@ -5,7 +5,9 @@ enum EngineTests {
     static var checks = 0
     static func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
         checks += 1
-        precondition(condition(), "Line \(line): \(message)")
+        if condition() { return }
+        print("FAILED, line \(line): \(message)") // -O strips precondition messages
+        exit(1)
     }
     static func main() {
         let engine = GameEngine()
@@ -186,15 +188,15 @@ enum EngineTests {
         let xWing = Techniques.findElimination(xWingGrid)
         check(xWing?.kind == .xWing && xWing?.base == [0, 4] && xWing?.cover == [1, 6] && xWing?.removals == [Elimination.Removal(index: 64, bits: 8)], "x-wing")
         check(Techniques.findElimination(xWingGrid, level: .basic) == nil, "x-wing is beyond the basic level")
-        Localization.shared.lang = .en
+        Localization.shared.choice = .en
         let xWingHint = HintPlan(index: 64, digit: 5, technique: .naked, unit: nil, eliminations: [xWing!], highlight: [], revealed: true)
-        check(Localization.shared.hintExplanation(xWingHint).hasPrefix("X-Wing: in rows 1 and 5, 3 can only go in columns 2 and 7, so it leaves the other cells of those columns."), "x-wing text")
+        check(Localization.shared.hintExplanation(xWingHint) == "X-Wing: in rows 1 and 5, 3 can only go in columns 2 and 7, so it leaves the other cells of those columns.\nRow 8, column 2: only 5 is left. Every other candidate of that cell has been ruled out.", "x-wing text")
         for _ in 0..<3 {
             let expert = SudokuGenerator.generate(.expert, targetClues: 23)
-            check(Techniques.solvesLogically(expert.given, level: .xWing), "expert solvable by logic up to x-wing")
+            check(Techniques.solvesLogically(expert.given, level: .advanced), "expert solvable by logic")
         }
         let pointingHint = HintPlan(index: 0, digit: 9, technique: .naked, unit: nil, eliminations: [pointed!], highlight: [])
-        Localization.shared.lang = .en
+        Localization.shared.choice = .en
         check(Localization.shared.hintExplanation(pointingHint) == "In box 1, 5 can only go in row 1, so it leaves the rest of row 1.\nRow 1 has a cell where only one digit fits.\nPress Reveal to fill the cell in (uses a hint).", "clue text with elimination")
         for _ in 0..<5 {
             let hard = SudokuGenerator.generate(.hard)
@@ -211,8 +213,201 @@ enum EngineTests {
             }
             check(sound && !work.contains(0) && longest <= 30, "hint deductions are sound and finish hard puzzles")
         }
+        advancedTechniques()
+        autoNotes(blank: blank, digit: digit)
+        daily()
+        saveSlots()
+        statistics()
+        localization()
         UserDefaults.standard.removeObject(forKey: SoundManager.enabledKey)
         check(SoundManager.isEnabled, "sound defaults on")
         print("EngineTests.swift: \(checks) checks passed")
+    }
+
+    /// Each technique on a hand-made candidate grid, then every elimination on real boards.
+    static func advancedTechniques() {
+        func mask(_ digits: Int...) -> Int { digits.reduce(0) { $0 | (1 << $1) } }
+        func first(_ masks: [Int], _ kind: Elimination.Kind) -> Elimination? {
+            var found: Elimination?
+            Techniques.forEachElimination(masks) { if $0.kind == kind { found = $0; return true }; return false }
+            return found
+        }
+        var hidden = Array(repeating: 0, count: 81)
+        hidden[0] = mask(1, 2, 5); hidden[4] = mask(1, 2, 6)
+        for i in [1, 2, 3, 5] { hidden[i] = mask(5, 6) }
+        let hiddenPair = first(hidden, .hiddenPair)
+        check(hiddenPair?.digits == [1, 2] && hiddenPair?.cells == [0, 4], "hidden pair")
+        check(hiddenPair?.removals == [.init(index: 0, bits: mask(5)), .init(index: 4, bits: mask(6))], "hidden pair removals")
+
+        var triple = Array(repeating: 0, count: 81)
+        triple[0] = mask(1, 2); triple[3] = mask(2, 3); triple[6] = mask(1, 3); triple[8] = mask(1, 9)
+        let nakedTriple = first(triple, .triple)
+        check(nakedTriple?.cells == [0, 3, 6] && nakedTriple?.removals == [.init(index: 8, bits: mask(1))], "naked triple")
+
+        var wing = Array(repeating: 0, count: 81)
+        wing[0] = mask(1, 2); wing[4] = mask(1, 3); wing[36] = mask(2, 3); wing[40] = mask(3, 8)
+        let xyWing = first(wing, .xyWing)
+        check(xyWing?.digits == [1, 2, 3] && xyWing?.cells == [0, 4, 36] && xyWing?.removals == [.init(index: 40, bits: mask(3))], "xy-wing")
+
+        var fish = Array(repeating: 0, count: 81)
+        for i in [0, 3, 30, 33, 54, 60] { fish[i] = mask(4) } // rows 1, 4 and 7
+        fish[72] = mask(4, 5)
+        let swordfish = first(fish, .swordfish)
+        check(swordfish?.base == [0, 3, 6] && swordfish?.cover == [0, 3, 6] && swordfish?.removals == [.init(index: 72, bits: mask(4))], "swordfish")
+        check(Techniques.findElimination(fish, level: .basic)?.kind != .swordfish, "swordfish is beyond the basic level")
+
+        for language in [Lang.pt, .en] {
+            Localization.shared.choice = language
+            for e in [hiddenPair!, nakedTriple!, xyWing!, swordfish!] {
+                check(!Localization.shared.eliminationText(e).contains("{"), "\(e.kind) text filled in \(language)")
+            }
+        }
+
+        // Soundness: no technique may ever remove a digit of the solution, and the hints alone
+        // finish every expert puzzle with correct digits.
+        var kinds: Set<String> = []
+        for _ in 0..<25 {
+            let expert = SudokuGenerator.generate(.expert)
+            var work = expert.given, sound = true
+            while work.contains(0) {
+                Techniques.forEachElimination(Techniques.candidateMasks(work)) { e in
+                    kinds.insert("\(e.kind)")
+                    if e.removals.contains(where: { $0.bits & (1 << expert.solution[$0.index]) != 0 }) { sound = false }
+                    return false
+                }
+                guard let plan = Techniques.planDeduction(work) else { break }
+                if expert.solution[plan.single.index] != plan.single.digit { sound = false }
+                work[plan.single.index] = plan.single.digit
+            }
+            check(sound, "eliminations never touch the solution")
+            check(work == expert.solution, "hints finish expert puzzles")
+        }
+        // With an empty cell selected that has no deduction yet, the hint points at another cell.
+        let guide = GameEngine()
+        for _ in 0..<5 {
+            guide.reset(difficulty: .expert)
+            for i in 0..<81 where guide.cells[i].value == nil {
+                guide.selectCell(i)
+                let plan = guide.planHint()
+                check(plan != nil && plan?.technique != .reveal, "a solvable board always gets an explained hint")
+                check(plan?.digit == guide.makeSnapshot().solution[plan!.index], "and it is correct")
+            }
+        }
+        check(kinds.count == 8, "every technique seen on real boards: \(kinds.sorted())")
+    }
+
+    static func autoNotes(blank: SudokuSnapshot, digit: Int) {
+        let engine = GameEngine()
+        let start = engine.makeSnapshot()
+        check(engine.fillNotes() == .notesFilled, "notes filled")
+        let masks = Techniques.candidateMasks(start.values)
+        check((0..<81).allSatisfy { engine.cells[$0].notes == Set(Techniques.digits(of: masks[$0])) }, "every candidate written")
+        check((0..<81).allSatisfy { start.values[$0] != 0 || engine.cells[$0].notes.contains(start.solution[$0]) }, "the answer is always among the notes")
+        check(engine.fillNotes() == .ignored, "nothing left to fill")
+        check(engine.wrongMoves == 0 && engine.hintsUsed == 0, "filling notes costs no stars")
+        let data = try! JSONEncoder().encode(engine.makeSnapshot())
+        check(engine.restore(from: try! JSONDecoder().decode(SudokuSnapshot.self, from: data)), "filled notes survive a save")
+        engine.undo()
+        check(engine.cells.allSatisfy { $0.notes.isEmpty }, "one undo restores all the notes")
+        var invalid = blank
+        invalid.undoStack = [UndoEntry(index: 0, prevValue: nil, prevNotes: [], peerNotes: [], filledNotes: [NoteBackup(index: 81, notes: [])])]
+        check(!invalid.isValid, "invalid filled notes rejected")
+    }
+
+    static func daily() {
+        check(DailyPuzzle.dayNumber(key: "1970-01-01") == 0, "epoch")
+        check(DailyPuzzle.weekday(dayNumber: 0) == 3, "1970-01-01 was a Thursday")
+        for bad in ["", "2026-13-01", "2026-02-29", "2026-2-3", "abcd-ef-gh", "2026-12-16x"] {
+            check(DailyPuzzle.dayNumber(key: bad) == nil, "bad key \(bad)")
+        }
+        check(DailyPuzzle.key(dayNumber: DailyPuzzle.dayNumber(key: "2028-02-29")!) == "2028-02-29", "key roundtrip")
+        let lateInLisbon = Date(timeIntervalSince1970: 1_797_463_800) // 2026-12-16 23:30 UTC
+        check(DailyPuzzle.key(for: lateInLisbon, timeZone: TimeZone(identifier: "Europe/Lisbon")!) == "2026-12-16", "local day")
+        check(DailyPuzzle.key(for: lateInLisbon, timeZone: TimeZone(identifier: "Asia/Tokyo")!) == "2026-12-17", "local day in Tokyo")
+        // 2026-12-14 is a Monday.
+        let week = (14...20).map { DailyPuzzle.difficulty(key: "2026-12-\($0)")! }
+        check(week == [.easy, .medium, .medium, .hard, .hard, .expert, .expert], "week ramps up")
+        var boards: Set<[Int]> = []
+        for day in 14...20 {
+            let key = "2026-12-\(day)"
+            let a = DailyPuzzle.generate(key: key)!, b = DailyPuzzle.generate(key: key)!
+            check(a.given == b.given && a.solution == b.solution, "same board for everyone on \(key)")
+            check(SudokuSolver.countSolutions(a.given) == 1, "daily is unique")
+            boards.insert(a.given)
+        }
+        check(boards.count == 7, "a new board each day")
+        // Pinned: if this changes, people on different versions get different daily puzzles.
+        let pinned = DailyPuzzle.generate(key: "2026-12-14")!.given.map(String.init).joined()
+        check(pinned == "407130002001902000039460000300500080974013206805276040020301560500680100000720400", "daily board changed: \(pinned)")
+
+        var progress = DailyProgress()
+        let result = DailyResult(timeSeconds: 60, hintsUsed: 1)
+        check(progress.currentStreak(today: "2026-12-16") == 0 && progress.bestStreak == 0, "no streak yet")
+        for key in ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-14", "2026-12-15"] { progress.record(key: key, result: result) }
+        check(progress.currentStreak(today: "2026-12-16") == 2, "today still open keeps the streak")
+        check(progress.currentStreak(today: "2026-12-17") == 0, "a missed day ends it")
+        check(progress.bestStreak == 3, "best streak")
+        progress.record(key: "2026-12-16", result: result)
+        progress.record(key: "2026-12-16", result: DailyResult(timeSeconds: 1, hintsUsed: 0))
+        check(progress.currentStreak(today: "2026-12-16") == 3 && progress.results["2026-12-16"] == result, "first result of the day is kept")
+        progress.record(key: "nonsense", result: result)
+        check(progress.results.count == 6, "bad keys ignored")
+
+        let engine = GameEngine()
+        engine.resetDaily(key: "2026-12-14")
+        check(engine.mode == .daily && engine.makeSnapshot().isValid, "daily save is valid")
+        var mismatched = engine.makeSnapshot()
+        mismatched.dailyKey = "2026-12-20"
+        check(!mismatched.isValid, "daily difficulty must match its day")
+    }
+
+    static func saveSlots() {
+        for mode in GameMode.allCases { SaveStore.clear(mode) }
+        let engine = GameEngine()
+        engine.reset(difficulty: .expert)
+        let classic = engine.makeSnapshot()
+        SaveStore.save(engine)
+        engine.resetChallenge(level: 3)
+        SaveStore.save(engine)
+        engine.resetDaily(key: "2026-12-16")
+        SaveStore.save(engine)
+        check(SaveStore.load(.classic)?.values == classic.values, "a challenge keeps the classic game")
+        check(SaveStore.load(.challenge)?.challengeLevel == 3, "challenge slot")
+        check(SaveStore.load(.daily)?.dailyKey == "2026-12-16", "daily slot")
+        // Version 1.0 kept challenges in the classic slot.
+        for mode in GameMode.allCases { SaveStore.clear(mode) }
+        engine.resetChallenge(level: 5)
+        UserDefaults.standard.set(try! JSONEncoder().encode(engine.makeSnapshot()), forKey: "isudoku-save")
+        SaveStore.migrate()
+        check(SaveStore.load(.classic) == nil && SaveStore.load(.challenge)?.challengeLevel == 5, "old challenge save migrated")
+        for mode in GameMode.allCases { SaveStore.clear(mode) }
+    }
+
+    static func statistics() {
+        let key = "isudoku-leaderboard"
+        UserDefaults.standard.set(Data("{\"easy\":{\"bestTimeSeconds\":100,\"bestHints\":1}}".utf8), forKey: key)
+        check(Leaderboard.loadAll()["easy"]?.bestTimeSeconds == 100, "records from 1.0 still load")
+        Leaderboard.recordCompletion(difficulty: .easy, timeSeconds: 200, hintsUsed: 2)
+        Leaderboard.recordCompletion(difficulty: .easy, timeSeconds: 80, hintsUsed: 3)
+        let entry = Leaderboard.loadAll()["easy"]!
+        check(entry == LeaderboardEntry(bestTimeSeconds: 80, bestHints: 1, wins: 2, totalSeconds: 280) && entry.averageSeconds == 140, "wins and average")
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
+    static func localization() {
+        check(Localization.deviceLanguage(["pt-BR", "en"]) == .pt && Localization.deviceLanguage(["pt-PT"]) == .pt, "portuguese devices")
+        check(Localization.deviceLanguage(["en-US", "pt-PT"]) == .en && Localization.deviceLanguage(["fr-FR"]) == .en && Localization.deviceLanguage([]) == .en, "everyone else gets english")
+        Localization.shared.choice = .pt
+        check(Localization.shared.lang == .pt, "explicit choice wins")
+        Localization.shared.choice = nil
+        check(Localization.shared.lang == Localization.deviceLanguage(), "automatic follows the device")
+        func placeholders(_ s: String) -> Set<String> {
+            Set(s.split(separator: "{", omittingEmptySubsequences: false).dropFirst().compactMap { $0.split(separator: "}").first.map(String.init) })
+        }
+        for table in [Localization.shared.strings, academyStrings] {
+            check(Set(table[.pt]!.keys) == Set(table[.en]!.keys), "same keys in both languages")
+            for (key, text) in table[.pt]! { check(placeholders(text) == placeholders(table[.en]![key]!), "placeholders of \(key)") }
+            check(table.values.allSatisfy { $0.values.allSatisfy { !$0.contains("\u{2014}") } }, "no em dashes")
+        }
     }
 }

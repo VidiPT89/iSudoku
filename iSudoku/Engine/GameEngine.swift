@@ -6,6 +6,7 @@ enum SudokuResult: Equatable {
     case digitEntered(index: Int, digit: Int)
     case cellCleared(Int)
     case noteToggled(index: Int, digit: Int)
+    case notesFilled
     case undone
     case hintClue
     case hintRevealed(index: Int, digit: Int)
@@ -24,6 +25,13 @@ struct UndoEntry: Codable {
     let prevValue: Int?
     let prevNotes: Set<Int>
     let peerNotes: [NoteBackup]
+    /// Set only when every note was filled in at once: the notes of all the cells it changed.
+    var filledNotes: [NoteBackup]? = nil
+}
+
+/// Each mode keeps its own saved game, so starting one never throws another away.
+enum GameMode: String, CaseIterable {
+    case classic, challenge, daily
 }
 
 /// Owns the full mutable game state for one puzzle: cells, selection, notes-mode,
@@ -39,12 +47,17 @@ final class GameEngine: ObservableObject {
     @Published private(set) var hintsUsed = 0
     @Published private(set) var wrongMoves = 0
     @Published private(set) var challengeLevel: Int? = nil
+    /// Day of the daily puzzle being played ("2026-12-16"), nil in the other modes.
+    @Published private(set) var dailyKey: String? = nil
     /// Explanation of the latest hint, until the board changes again.
     @Published private(set) var lastHint: HintPlan?
     private var elapsedBeforeRun: Double = 0
     private var runningSince: TimeInterval? = ProcessInfo.processInfo.systemUptime
 
     var isChallenge: Bool { challengeLevel != nil }
+    var mode: GameMode { dailyKey != nil ? .daily : isChallenge ? .challenge : .classic }
+    /// The puzzle as it was dealt, without the player's digits.
+    var givens: [Int] { (0..<81).map { givenMask[$0] ? solution[$0] : 0 } }
     var maxHints: Int {
         if let level = challengeLevel { return maxHintsForLevel(level) }
         return difficulty.maxHints
@@ -95,9 +108,16 @@ final class GameEngine: ObservableObject {
         applyGenerated(generated, difficulty: band, level: level)
     }
 
-    private func applyGenerated(_ generated: GeneratedPuzzle, difficulty newDifficulty: Difficulty, level: Int?) {
+    /// Starts the daily puzzle of `key` from scratch; the same key always deals the same board.
+    func resetDaily(key: String) {
+        guard let puzzle = DailyPuzzle.generate(key: key), let band = DailyPuzzle.difficulty(key: key) else { return }
+        applyGenerated(puzzle, difficulty: band, level: nil, daily: key)
+    }
+
+    private func applyGenerated(_ generated: GeneratedPuzzle, difficulty newDifficulty: Difficulty, level: Int?, daily: String? = nil) {
         difficulty = newDifficulty
         challengeLevel = level
+        dailyKey = daily
         givenMask = generated.given.map { $0 != 0 }
         solution = generated.solution
         values = generated.given
@@ -180,6 +200,23 @@ final class GameEngine: ObservableObject {
         return .cellCleared(index)
     }
 
+    /// Writes every possible candidate (digits not yet in the row, column or box) in every empty
+    /// cell, replacing the notes there. One undo brings all the previous notes back.
+    @discardableResult
+    func fillNotes() -> SudokuResult {
+        guard !isWon else { return .ignored }
+        let masks = Techniques.candidateMasks(values)
+        let changed = (0..<81).filter { values[$0] == 0 && notes[$0] != Set(Techniques.digits(of: masks[$0])) }
+        guard let first = changed.first else { return .ignored }
+        lastHint = nil
+        let backup = changed.map { NoteBackup(index: $0, notes: notes[$0]) }
+        pushEntry(UndoEntry(index: first, prevValue: nil, prevNotes: notes[first], peerNotes: [], filledNotes: backup))
+        for i in changed { notes[i] = Set(Techniques.digits(of: masks[i])) }
+        moves += 1
+        rebuildCells()
+        return .notesFilled
+    }
+
     @discardableResult
     func undo() -> SudokuResult {
         guard !isWon else { return .ignored }
@@ -187,7 +224,11 @@ final class GameEngine: ObservableObject {
         lastHint = nil
         values[entry.index] = entry.prevValue ?? 0
         notes[entry.index] = entry.prevNotes
-        selectedIndex = entry.index
+        if let filled = entry.filledNotes {
+            for cell in filled { notes[cell.index] = cell.notes }
+        } else {
+            selectedIndex = entry.index
+        }
         for peer in entry.peerNotes { notes[peer.index] = peer.notes }
         rebuildCells()
         return .undone
@@ -203,7 +244,7 @@ final class GameEngine: ObservableObject {
     func planHint() -> HintPlan? {
         let editable = { (i: Int) in !self.givenMask[i] && self.values[i] != self.solution[i] }
         let board = (0..<81).map { values[$0] == solution[$0] ? values[$0] : 0 }
-        let index: Int
+        var index: Int
         var technique = HintTechnique.reveal
         var unit: SudokuUnit?
         var eliminations: [Elimination] = []
@@ -216,6 +257,10 @@ final class GameEngine: ObservableObject {
             index = selected
             if values[selected] != 0 { technique = .wrong }
             else if let deduction = Techniques.planDeduction(board, onlyIndex: selected) { use(deduction) }
+            else if let deduction = Techniques.planDeduction(board) { // nothing for this cell yet: point at one that has
+                index = deduction.single.index
+                use(deduction)
+            }
         } else if let wrong = (0..<81).filter({ editable($0) && values[$0] != 0 }).randomElement() {
             index = wrong
             technique = .wrong
@@ -274,12 +319,15 @@ final class GameEngine: ObservableObject {
                 notes[peer].remove(digit)
             }
         }
-        let entry = UndoEntry(
+        pushEntry(UndoEntry(
             index: index,
             prevValue: values[index] == 0 ? nil : values[index],
             prevNotes: notes[index],
             peerNotes: peerNotes
-        )
+        ))
+    }
+
+    private func pushEntry(_ entry: UndoEntry) {
         undoStack.append(entry)
         if undoStack.count > 200 { undoStack.removeFirst() }
     }
@@ -302,7 +350,8 @@ final class GameEngine: ObservableObject {
             wrongMoves: wrongMoves,
             challengeLevel: challengeLevel,
             elapsedSeconds: elapsedSeconds,
-            undoStack: undoStack
+            undoStack: undoStack,
+            dailyKey: dailyKey
         )
     }
 
@@ -311,6 +360,7 @@ final class GameEngine: ObservableObject {
         guard snapshot.isValid else { return false }
         difficulty = Difficulty(rawValue: snapshot.difficulty) ?? .easy
         challengeLevel = snapshot.challengeLevel
+        dailyKey = snapshot.dailyKey
         givenMask = snapshot.given.map { $0 != 0 }
         solution = snapshot.solution
         values = snapshot.values
@@ -343,6 +393,9 @@ struct SudokuSnapshot: Codable {
     var challengeLevel: Int? = nil
     var elapsedSeconds: Double
     var undoStack: [UndoEntry]? = nil
+    var dailyKey: String? = nil
+
+    var mode: GameMode { dailyKey != nil ? .daily : challengeLevel != nil ? .challenge : .classic }
 
     var isValid: Bool {
         guard let band = Difficulty(rawValue: difficulty),
@@ -358,6 +411,9 @@ struct SudokuSnapshot: Codable {
         if let level = challengeLevel {
             guard level >= 1, level < Int.max - 100, band == bandForLevel(level) else { return false }
         }
+        if let key = dailyKey {
+            guard challengeLevel == nil, DailyPuzzle.difficulty(key: key) == band else { return false }
+        }
         if let history = undoStack {
             guard history.count <= 200 else { return false }
             func editable(_ index: Int) -> Bool { (0..<81).contains(index) && given[index] == 0 }
@@ -367,6 +423,10 @@ struct SudokuSnapshot: Codable {
                       validNotes(entry.prevNotes), entry.peerNotes.count <= 20,
                       Set(entry.peerNotes.map { $0.index }).count == entry.peerNotes.count,
                       entry.peerNotes.allSatisfy({ editable($0.index) && GameEngine.arePeers(entry.index, $0.index) && validNotes($0.notes) }) else { return false }
+                if let filled = entry.filledNotes {
+                    guard filled.count <= 81, Set(filled.map { $0.index }).count == filled.count,
+                          filled.allSatisfy({ editable($0.index) && validNotes($0.notes) }) else { return false }
+                }
             }
         }
         return hintsUsed <= band.maxHints

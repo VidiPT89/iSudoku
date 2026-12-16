@@ -56,6 +56,73 @@ struct CircleIconButton: View {
     }
 }
 
+/// Header with a back button over a scrolling column of cards.
+struct ScreenScaffold<Content: View>: View {
+    @EnvironmentObject var loc: Localization
+    let title: String
+    let onBack: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack {
+            BackgroundGlow()
+            VStack(spacing: 0) {
+                HStack {
+                    CircleIconButton(systemName: "chevron.left", label: loc.t("backToMenu"), action: onBack)
+                    Text(title)
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Theme.text)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 14)
+                ScrollView {
+                    VStack(spacing: 14) { content }
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 40)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+}
+
+struct SectionTitle: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(.caption, weight: .bold))
+            .textCase(.uppercase)
+            .foregroundColor(Theme.textFaint)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct StatTile: View {
+    let label: String
+    let value: String
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(value).font(.system(.title2, design: .rounded, weight: .bold)).foregroundColor(Theme.accent)
+            Text(label).font(.system(.caption, weight: .medium)).foregroundColor(Theme.textDim)
+        }
+        .frame(maxWidth: .infinity)
+        .cardStyle()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    func cardStyle() -> some View {
+        padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.bgPanel2))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
+    }
+}
+
 struct FooterCredits: View {
     @EnvironmentObject var loc: Localization
 

@@ -6,23 +6,27 @@
 
 ## 📦 What's Inside
 
-- 🎚️ Three difficulty levels — **Easy** (target: 40 clues), **Medium** (target: 32) and **Hard** (target: 26)
+- 🎚️ Four difficulty levels: **Easy** (target: 40 clues), **Medium** (32), **Hard** (26) and **Expert** (23)
 - ✅ Uniquely-solvable puzzles — clues are removed one at a time, keeping each removal only if the puzzle still solves to exactly one grid
-- ✏️ Pencil-mark notes mode — jot down candidate digits in a cell instead of committing a final value
+- ✏️ Pencil-mark notes mode, plus **Fill in**, which writes every possible candidate at once (a single undo brings the previous notes back)
+- 🔢 Optional digit-first input: pick a digit, then tap every cell where it goes (or move with the arrows and press Return)
 - 🚫 Live conflict detection — placing a digit that already exists in the same row, column or 3x3 box highlights every conflicting cell
-- 💡 Two-step teaching hints: the first tap gives a free **clue** — where to look, without filling anything; the second tap (**Reveal**, 3/4/5 per game by difficulty) fills the cell and explains the deduction. A wrong digit is fixed first; otherwise the hint uses the simplest technique that works — a single (only one cell for a digit in a box/row/column, or only one digit for a cell), exposed when needed by **pointing** or **claiming** candidates, a **naked pair** or, the hardest, an **X-Wing** — and shows only the elimination steps that single actually needs
-- 🎓 **Technique Academy** — six lessons (hidden single, naked single, pointing, claiming, naked pair, X-Wing), each drilled on positions taken from freshly generated puzzles with every candidate shown. Place the single or pick a candidate the technique removes; any valid instance on the board counts, misses get a specific explanation, "Show me" reveals one with the pattern highlighted and the removed candidates struck through. Drills solved first try build a 5-step mastery meter per technique, and the lesson list flags the next one to learn
+- 💡 Two-step teaching hints: the first tap gives a free **clue** — where to look, without filling anything; the second tap (**Reveal**, 3/4/5 per game by difficulty) fills the cell and explains the deduction. A wrong digit is fixed first; otherwise the hint uses the simplest technique that works — a single (only one cell for a digit in a box/row/column, or only one digit for a cell), exposed when needed by **pointing** or **claiming** candidates, a **naked pair** or an advanced technique (**hidden pair**, **naked triple**, **X-Wing**, **XY-Wing**, **Swordfish**) — and shows only the elimination steps that single actually needs
+- 🎓 **Technique Academy** — ten lessons (hidden single, naked single, pointing, claiming, naked pair, hidden pair, naked triple, X-Wing, XY-Wing, Swordfish), each drilled on positions taken from freshly generated puzzles with every candidate shown. Place the single or pick a candidate the technique removes; any valid instance on the board counts, misses get a specific explanation, "Show me" reveals one with the pattern highlighted and the removed candidates struck through. Drills solved first try build a 5-step mastery meter per technique, and the lesson list flags the next one to learn
 - 🔗 Hints link to practice — when a hint uses a technique, "Practise this technique" opens that Academy lesson and Back returns to the game
-- 🧠 Difficulty graded by human technique, never by guessing: Easy and Medium are solvable with singles alone; Hard always needs pointing/claiming candidates or naked pairs, and those are always enough; expert challenge levels are always solvable by logic up to X-Wing
+- 🧠 Difficulty graded by human technique, never by guessing: Easy and Medium are solvable with singles alone; Hard always needs pointing/claiming candidates or naked pairs, and those are always enough; Expert and the expert challenge levels are always solvable by logic, up to Swordfish
 - ↩️ Undo for the last 200 moves, including after resuming a saved game
 - 🎬 Smooth SwiftUI animations on digit entry and hint reveal
-- 💾 Autosaves mid-game, with a "Continue Game" option from the main menu
-- 🏆 A local best-time / fewest-hints leaderboard per difficulty, stored on-device (no backend), shown after a win
-- 🔊 Sound feedback on digit entry, conflicts, hints and winning, with an on/off toggle in the game header (see [Sound](#-sound) below)
-- ⌨️ Hardware keyboard support on Mac and iPad — digits 1-9, Delete to erase, arrow keys to move, N for notes, ⌘Z to undo
+- 📅 **Daily puzzle**: the date is the seed, so everyone gets the same board without a server. Easier on Monday, Expert at the weekend, with a current and best streak and a calendar of solved days
+- 🧭 After a win, the techniques that puzzle needed and the lesson worth practising next
+- 💾 Autosaves mid-game, one save per mode: a challenge or the daily puzzle never replaces the game behind "Continue"
+- 🏆 Local statistics: wins, best and average time and fewest hints per difficulty, challenge stars, daily streaks and techniques mastered (no backend)
+- 🔊 Sound feedback on digit entry, conflicts, hints and winning, with an on/off toggle (see [Sound](#-sound) below), and optional vibration on iPhone
+- 🌗 Light and dark themes, following the system or chosen in Settings
+- ⌨️ Hardware keyboard support on Mac and iPad — digits 1-9, Delete to erase, arrow keys to move, N for notes, ⇧N to fill in all notes, ⌘Z to undo
 - 📖 An in-app "How to Play" guide covering the rule, given cells, conflicts, notes and the hint/undo tools
-- 🇵🇹 🇬🇧 One-click language toggle between European Portuguese and English, remembered between visits
-- 🖥️ 📱 One codebase, two native targets — macOS and iOS/iPadOS, both built with SwiftUI
+- 🇵🇹 🇬🇧 European Portuguese and English, following the device language or chosen in Settings
+- 🖥️ 📱 One codebase, two native targets — macOS and iOS/iPadOS, both built with SwiftUI, with the controls beside the board on wide screens
 
 ## 🛠️ Tech Stack
 
@@ -40,23 +44,27 @@ iSudoku/
 ├── project.yml               # xcodegen config — iSudoku-iOS and iSudoku-macOS targets
 ├── iSudoku/                   # Shared SwiftUI source for both app targets
 │   ├── iSudokuApp.swift        # App entry point
-│   ├── Theme.swift             # ividi.dev-matched color tokens
+│   ├── Theme.swift             # Light/dark color tokens
 │   ├── Localization.swift      # PT/EN strings and language persistence
 │   ├── Models/
 │   │   └── SudokuCell.swift     # Cell model + difficulty clue/hint tiers
 │   ├── Engine/
 │   │   ├── SudokuGenerator.swift # Randomized full-grid fill + hole digging
 │   │   ├── SudokuSolver.swift     # Bitmask MRV solution counter and conflict scan
-│   │   ├── Techniques.swift       # Human techniques: singles, pointing/claiming, naked pairs, X-Wing, grading
+│   │   ├── Techniques.swift       # Human techniques from singles to Swordfish, grading, hint planning
 │   │   ├── Academy.swift          # Lessons, drill generation/checking, mastery progress (UserDefaults)
 │   │   ├── GameEngine.swift        # Board state, dispatch results, undo stack, hints
-│   │   ├── SaveStore.swift          # Mid-game autosave/restore (UserDefaults)
-│   │   ├── Leaderboard.swift         # Local best time/hints per difficulty (UserDefaults)
+│   │   ├── Daily.swift             # Seeded daily puzzle, results and streaks (UserDefaults)
+│   │   ├── SaveStore.swift          # Mid-game autosave/restore, one slot per mode (UserDefaults)
+│   │   ├── Leaderboard.swift         # Local records, wins and averages per difficulty (UserDefaults)
 │   │   └── SoundManager.swift         # Digit / conflict / hint / win sounds and the on/off preference
 │   ├── Views/
 │   │   ├── RootView.swift        # Screen router
 │   │   ├── SplashView.swift       # Animated intro with developer credit
-│   │   ├── MainMenuView.swift      # Menu, difficulty picker, language toggle
+│   │   ├── MainMenuView.swift      # Menu and difficulty picker
+│   │   ├── DailyScreen.swift        # Daily puzzle, streaks and calendar
+│   │   ├── StatsScreen.swift         # Statistics
+│   │   ├── SettingsScreen.swift       # Language, appearance, sound, vibration, input
 │   │   ├── HowToPlayView.swift      # Rules guide with a visual grid diagram
 │   │   ├── GameView.swift            # Board screen, stats, actions, modals
 │   │   ├── AcademyScreen.swift        # Lesson list with tiers and mastery
@@ -66,7 +74,8 @@ iSudoku/
 │   │   ├── Modals.swift                 # Win / confirm modals + leaderboard block
 │   │   └── BackgroundGlow.swift          # Shared theme components
 │   └── Assets.xcassets/          # App icon (all iOS/macOS sizes) + accent color
-├── Tests/                     # Executable regression suites
+├── Tests/                     # Executable engine regression suites
+├── UITests/                   # XCUITest suite that plays the real app
 ├── scripts/test.sh           # Compiles and runs the Swift suites
 ├── LICENSE
 └── README.md
@@ -89,9 +98,9 @@ iSudoku/
    sparsest puzzle is kept. Removals must also keep the puzzle solvable by
    human techniques: singles only at 32+ clues (Easy, Medium), singles +
    pointing/claiming/naked pairs at 26-31 (Hard — which is retried until
-   singles alone are not enough), and all of those plus X-Wing below 26
+   singles alone are not enough), and all the techniques below 26
    (expert levels — retried for a puzzle that needs eliminations, and for
-   one that needs X-Wing within a bounded budget, since those are rare)
+   one that needs an advanced technique within a bounded budget)
 
 3. The uniqueness check is a bitmask MRV (minimum-remaining-values)
    backtracker: row/column/box digits live in 9-bit masks and the search
@@ -129,7 +138,7 @@ xcodegen generate
 open iSudoku.xcodeproj
 ```
 
-Pick the **iSudoku-iOS** scheme for iPhone/iPad (Simulator or device) or **iSudoku-macOS** for a native Mac app. Both targets share the exact same SwiftUI source. Run the regression suites with `./scripts/test.sh` (requires the Xcode command-line tools). There is no XCTest target.
+Pick the **iSudoku-iOS** scheme for iPhone/iPad (Simulator or device) or **iSudoku-macOS** for a native Mac app. Both targets share the exact same SwiftUI source. Run the regression suites with `./scripts/test.sh` (requires the Xcode command-line tools). The `iSudoku-iOSUITests` target plays the app on a simulator, including a whole daily puzzle: `xcodebuild test -project iSudoku.xcodeproj -scheme iSudoku-iOS -destination 'platform=iOS Simulator,name=iPhone 17'`.
 
 ## 🔊 Sound
 
@@ -140,7 +149,7 @@ Digit entry, conflict, hint and win feedback use built-in system sounds, since t
 - Given (fixed) cells are set once at generation time and can never be edited or cleared, only the cells you fill in yourself
 - Correcting a wrong entry counts as a valid hint target, not just filling in a blank cell
 - Undo restores the previous value and all affected notes. Used hints are never refunded, and mistakes remain counted
-- Language, in-progress games and the local leaderboard are all stored locally via `UserDefaults`, so they persist between visits
+- Language, in-progress games, statistics, daily results and Academy progress are all stored locally via `UserDefaults`, so they persist between visits
 - This is an independent Swift codebase, part of a pair of from-scratch Sudoku implementations for iOS/macOS and the web — no code is shared between the native and web apps
 
 ---

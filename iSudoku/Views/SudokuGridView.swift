@@ -6,9 +6,11 @@ struct SudokuGridView: View {
     let shakeTokens: [Int: Int]
     /// Cells of the row, column or box the latest hint reasoned about.
     var hintUnit: Set<Int> = []
+    /// Digit picked on the pad in "digit first" play: its copies stay highlighted.
+    var armedDigit: Int? = nil
     let onCellTap: (Int) -> Void
 
-    private var selectedValue: Int? { selectedIndex.flatMap { cells[$0].value } }
+    private var selectedValue: Int? { armedDigit ?? selectedIndex.flatMap { cells[$0].value } }
     private var selectedRow: Int? { selectedIndex.map { $0 / 9 } }
     private var selectedCol: Int? { selectedIndex.map { $0 % 9 } }
     private var selectedBox: Int? { selectedIndex.map { cells[$0].boxIndex } }
@@ -68,6 +70,7 @@ private struct SudokuCellView: View {
     let cellSize: CGFloat
     let onTap: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shakeOffset: CGFloat = 0
 
     private var bg: Color {
@@ -102,7 +105,7 @@ private struct SudokuCellView: View {
                     .minimumScaleFactor(0.65)
                     .foregroundColor(cell.isConflict ? Theme.conflictText : (cell.isGiven ? Theme.givenDigit : Theme.userDigit))
             } else if !cell.notes.isEmpty || !cell.struckNotes.isEmpty {
-                NotesGridView(notes: cell.notes, struck: cell.struckNotes, fontSize: cellSize * 0.24)
+                NotesGridView(notes: cell.notes, struck: cell.struckNotes, cellSize: cellSize)
             }
         }
         .overlay(Rectangle().strokeBorder(isSelected ? Theme.accentLight : (isHintUnit ? Theme.accentDark : .clear), lineWidth: isSelected ? 2 : 1))
@@ -122,7 +125,7 @@ private struct SudokuCellView: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onTap() }
         .onChange(of: shakeToken) { _ in
-            guard shakeToken > 0 else { return }
+            guard shakeToken > 0, !reduceMotion else { return }
             let anim = Animation.linear(duration: 0.06)
             withAnimation(anim) { shakeOffset = -4 }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
@@ -141,23 +144,24 @@ private struct SudokuCellView: View {
 private struct NotesGridView: View {
     let notes: Set<Int>
     var struck: Set<Int> = []
-    let fontSize: CGFloat
+    let cellSize: CGFloat
 
     var body: some View {
+        // Fixed slots: sized by their text, three rows of notes outgrow the cell and hide its lines.
+        let slot = max(0, (cellSize - 6) / 3)
         VStack(spacing: 0) {
             ForEach(0..<3) { r in
                 HStack(spacing: 0) {
                     ForEach(0..<3) { c in
                         let digit = r * 3 + c + 1
                         Text(notes.contains(digit) || struck.contains(digit) ? "\(digit)" : "")
-                            .font(.system(size: fontSize, weight: struck.contains(digit) ? .bold : .medium))
+                            .font(.system(size: cellSize * 0.24, weight: struck.contains(digit) ? .bold : .medium))
                             .strikethrough(struck.contains(digit), color: Theme.danger)
                             .foregroundColor(struck.contains(digit) ? Theme.danger : Theme.noteText)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(width: slot, height: slot)
                     }
                 }
             }
         }
-        .padding(2)
     }
 }

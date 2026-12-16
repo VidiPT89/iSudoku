@@ -27,52 +27,73 @@ struct LessonDrillView: View {
             BackgroundGlow()
 
             GeometryReader { geometry in
-                ScrollView {
-                    VStack(spacing: 10) {
-                        header
-                        panel(loc.t("lesson_\(lesson.rawValue)_Idea"), accent: false)
-
-                        Text(loc.t("lesson_\(lesson.rawValue)_Task"))
-                            .font(.system(.subheadline, weight: .semibold))
-                            .foregroundColor(Theme.accentLight)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(loc.fill("drillStats", ["n": "\(record.mastery)", "goal": "\(AcademyProgress.masteryGoal)", "s": "\(record.solved)"]))
-                            .font(.system(.caption, weight: .medium))
-                            .foregroundColor(Theme.textFaint)
-                            .monospacedDigit()
-
-                        board(geometry)
-
-                        if let feedback {
-                            panel(feedback, accent: true)
+                if geometry.isSideBySide {
+                    let side = geometry.sideBySideBoard
+                    HStack(spacing: 16) {
+                        board(side: side).frame(width: side, height: side)
+                        ScrollView {
+                            VStack(spacing: 10) { header; intro; controls }
+                                .padding(.vertical, 6)
+                                .frame(maxWidth: 460, minHeight: geometry.size.height)
                         }
-
-                        if answer != nil {
-                            Button(loc.t("drillNext")) { round += 1 }
-                                .buttonStyle(PrimaryButtonStyle())
-                        } else if drill != nil {
-                            Button(loc.t("drillShowMe"), action: showMe)
-                                .buttonStyle(GhostButtonStyle())
-                        }
-
-                        NumberPadView(
-                            remainingCounts: Array(repeating: 9, count: 9),
-                            notesMode: !lesson.isSingle,
-                            onDigit: enter,
-                            onErase: {}
-                        )
-                        .disabled(drill == nil || answer != nil)
-                        .padding(.bottom, 16)
+                        .frame(maxWidth: 460)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(maxWidth: geometry.size.width >= 700 ? 760 : 560)
-                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 8)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                } else {
+                    let wide = geometry.size.width >= 700
+                    ScrollView {
+                        VStack(spacing: 10) {
+                            header
+                            intro
+                            board(side: min(wide ? 720 : 528, max(240, geometry.size.height - 300)))
+                            controls
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: wide ? 760 : 560)
+                        .frame(maxWidth: .infinity)
+                    }
                 }
             }
         }
         .onAppear { record = store.load().record(lesson) }
         .task(id: round) { await loadDrill() }
+    }
+
+    @ViewBuilder
+    private var intro: some View {
+        panel(loc.t("lesson_\(lesson.rawValue)_Idea"), accent: false)
+        Text(loc.t("lesson_\(lesson.rawValue)_Task"))
+            .font(.system(.subheadline, weight: .semibold))
+            .foregroundColor(Theme.accentLight)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        Text(loc.fill("drillStats", ["n": "\(record.mastery)", "goal": "\(AcademyProgress.masteryGoal)", "s": "\(record.solved)"]))
+            .font(.system(.caption, weight: .medium))
+            .foregroundColor(Theme.textFaint)
+            .monospacedDigit()
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        if let feedback {
+            panel(feedback, accent: true)
+        }
+        if answer != nil {
+            Button(loc.t("drillNext")) { round += 1 }
+                .buttonStyle(PrimaryButtonStyle())
+        } else if drill != nil {
+            Button(loc.t("drillShowMe"), action: showMe)
+                .buttonStyle(GhostButtonStyle())
+        }
+        NumberPadView(
+            remainingCounts: Array(repeating: 9, count: 9),
+            notesMode: !lesson.isSingle,
+            onDigit: enter,
+            onErase: {}
+        )
+        .disabled(drill == nil || answer != nil)
+        .padding(.bottom, 16)
     }
 
     private var header: some View {
@@ -92,8 +113,7 @@ struct LessonDrillView: View {
     }
 
     @ViewBuilder
-    private func board(_ geometry: GeometryProxy) -> some View {
-        let side = min(geometry.size.width >= 700 ? 720 : 528, max(240, geometry.size.height - 300))
+    private func board(side: CGFloat) -> some View {
         if let drill {
             SudokuGridView(
                 cells: cells(for: drill),

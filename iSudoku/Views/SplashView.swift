@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SplashView: View {
     @EnvironmentObject var loc: Localization
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var onFinish: () -> Void
 
     @State private var appeared = false
@@ -21,12 +22,12 @@ struct SplashView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 29, style: .continuous))
                     .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
                     .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 12)
+                    .offset(y: appeared || reduceMotion ? 0 : 12)
                     .accessibilityHidden(true)
 
                 BrandLogo(size: 52)
                     .opacity(appeared ? 1 : 0)
-                    .offset(y: appeared ? 0 : 12)
+                    .offset(y: appeared || reduceMotion ? 0 : 12)
 
                 Text(loc.t("menuSubtitle"))
                     .font(.system(size: 16))

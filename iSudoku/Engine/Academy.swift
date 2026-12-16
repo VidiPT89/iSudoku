@@ -8,7 +8,7 @@ import Foundation
 /// by picking one candidate the technique removes. Any instance on the board counts, so the player
 /// is never asked to guess which one the app had in mind.
 enum Lesson: String, CaseIterable, Codable {
-    case hiddenSingle, nakedSingle, pointing, claiming, nakedPair, xWing
+    case hiddenSingle, nakedSingle, pointing, claiming, nakedPair, hiddenPair, nakedTriple, xWing, xyWing, swordfish
 
     var isSingle: Bool { self == .hiddenSingle || self == .nakedSingle }
 
@@ -17,7 +17,11 @@ enum Lesson: String, CaseIterable, Codable {
         case .pointing: return .pointing
         case .claiming: return .claiming
         case .nakedPair: return .pair
+        case .hiddenPair: return .hiddenPair
+        case .nakedTriple: return .triple
         case .xWing: return .xWing
+        case .xyWing: return .xyWing
+        case .swordfish: return .swordfish
         case .hiddenSingle, .nakedSingle: return nil
         }
     }
@@ -26,23 +30,38 @@ enum Lesson: String, CaseIterable, Codable {
     var tier: Int {
         switch self {
         case .hiddenSingle, .nakedSingle: return 0
-        case .pointing, .claiming, .nakedPair: return 1
-        case .xWing: return 2
+        case .pointing, .claiming, .nakedPair, .hiddenPair, .nakedTriple: return 1
+        case .xWing, .xyWing, .swordfish: return 2
         }
     }
+
+    /// Techniques past the basic level hardly ever show up on a 26-clue board.
+    var needsSparseBoard: Bool { [.hiddenPair, .nakedTriple, .xWing, .xyWing, .swordfish].contains(self) }
 
     /// The lesson that trains what a hint used: its hardest elimination, else its single.
     static func practising(_ hint: HintPlan) -> Lesson? {
         let kinds = hint.eliminations.map(\.kind)
-        if kinds.contains(.xWing) { return .xWing }
-        if kinds.contains(.pair) { return .nakedPair }
-        if kinds.contains(.claiming) { return .claiming }
-        if kinds.contains(.pointing) { return .pointing }
+        if let hardest = allCases.last(where: { $0.eliminationKind.map(kinds.contains) ?? false }) { return hardest }
         switch hint.technique {
         case .hidden: return .hiddenSingle
         case .naked: return .nakedSingle
         case .wrong, .reveal: return nil
         }
+    }
+
+    /// The techniques a puzzle asks for, in teaching order: what the hints would explain if the
+    /// player used them from the first cell to the last.
+    static func needed(for given: [Int]) -> [Lesson] {
+        var work = given
+        var used: Set<Lesson> = []
+        while work.contains(0), let plan = Techniques.planDeduction(work) {
+            used.insert(plan.single.technique == .hidden ? .hiddenSingle : .nakedSingle)
+            for elimination in plan.eliminations {
+                if let lesson = allCases.first(where: { $0.eliminationKind == elimination.kind }) { used.insert(lesson) }
+            }
+            work[plan.single.index] = plan.single.digit
+        }
+        return allCases.filter(used.contains)
     }
 }
 
@@ -107,7 +126,7 @@ struct Drill {
                 let d = masks[i].trailingZeroBitCount
                 found.append(DrillAnswer(index: i, digit: d, single: SingleStep(index: i, digit: d, technique: .naked, unit: nil), elimination: nil))
             }
-        case .pointing, .claiming, .nakedPair, .xWing:
+        default:
             Techniques.forEachElimination(masks) { e in
                 guard e.kind == lesson.eliminationKind else { return false }
                 for removal in e.removals {
@@ -125,7 +144,7 @@ struct Drill {
     /// shows up. Naked-single drills also need a cell no hidden single gives away, or the lesson
     /// could be passed without ever reading a cell's candidates.
     static func make(_ lesson: Lesson, maxPuzzles: Int = 40) -> Drill? {
-        let (difficulty, clues): (Difficulty, Int) = lesson.isSingle ? (.medium, 32) : lesson == .xWing ? (.expert, 24) : (.hard, 26)
+        let (difficulty, clues): (Difficulty, Int) = lesson.isSingle ? (.medium, 32) : lesson.needsSparseBoard ? (.expert, 24) : (.hard, 26)
         // Keep enough empty cells that the board still has something to scan.
         let minEmpty = lesson.isSingle ? 35 : 30
         for _ in 0..<maxPuzzles {

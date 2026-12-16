@@ -1,15 +1,17 @@
 import SwiftUI
 
 struct ModalOverlay<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewBuilder var content: Content
 
     var body: some View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
-            VStack(spacing: 18) {
-                content
+            // Scrolls only when it does not fit, as on an iPhone in landscape.
+            ViewThatFits(in: .vertical) {
+                stack
+                ScrollView { stack }
             }
-            .padding(26)
             .frame(maxWidth: 380)
             .background(
                 RoundedRectangle(cornerRadius: 18)
@@ -19,7 +21,73 @@ struct ModalOverlay<Content: View>: View {
             )
             .padding(24)
         }
-        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.95)))
+    }
+
+    private var stack: some View {
+        VStack(spacing: 18) { content }.padding(26)
+    }
+}
+
+/// What the finished puzzle asked for, and the lesson worth practising next.
+struct TechniqueSummary: View {
+    @EnvironmentObject var loc: Localization
+    let techniques: [Lesson]
+    let practise: Lesson?
+    let onPractise: (Lesson) -> Void
+
+    var body: some View {
+        if !techniques.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(loc.t("techniquesUsed")).font(.system(size: 13)).foregroundColor(Theme.textDim)
+                Text(techniques.map { loc.t("lesson_\($0.rawValue)_Name") }.joined(separator: " · "))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let practise {
+                    Button(action: { onPractise(practise) }) {
+                        Label(loc.fill("practiseNext", ["name": loc.t("lesson_\(practise.rawValue)_Name")]), systemImage: "graduationcap")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Theme.accent)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.bgPanel2))
+        }
+    }
+}
+
+/// Win modal of the daily puzzle: the result and the streak it extends.
+struct DailyWinModalView: View {
+    @EnvironmentObject var loc: Localization
+    let time: String
+    let hintsUsed: Int
+    let streak: Int
+    let bestStreak: Int
+    /// False when an earlier day's puzzle was finished after midnight.
+    let isToday: Bool
+    let summary: TechniqueSummary
+    let onMenu: () -> Void
+
+    var body: some View {
+        ModalOverlay {
+            Text("🎉").font(.system(size: 44)).accessibilityHidden(true)
+            Text(loc.t("winTitle")).font(.system(size: 24, weight: .bold)).foregroundColor(Theme.text)
+            Text(loc.t(isToday ? "dailyDone" : "winSubtitle")).font(.system(size: 14)).foregroundColor(Theme.textDim).multilineTextAlignment(.center)
+            Text("\(loc.t("time")): \(time) · \(loc.t("finalHints")): \(hintsUsed)")
+                .font(.system(size: 13, weight: .medium)).foregroundColor(Theme.textDim)
+            HStack(spacing: 12) {
+                StatTile(label: loc.t("streak"), value: "\(streak)")
+                StatTile(label: loc.t("bestStreak"), value: "\(bestStreak)")
+            }
+            summary
+            Button(loc.t("back"), action: onMenu).buttonStyle(PrimaryButtonStyle())
+        }
     }
 }
 
@@ -31,6 +99,7 @@ struct WinModalView: View {
     let bestHints: String
     let isNewBestTime: Bool
     let isNewBestHints: Bool
+    let summary: TechniqueSummary
     let onPlayAgain: () -> Void
     let onMenu: () -> Void
 
@@ -47,6 +116,7 @@ struct WinModalView: View {
             .padding(.vertical, 6)
 
             leaderboardBlock
+            summary
 
             Button(loc.t("playAgain"), action: onPlayAgain).buttonStyle(PrimaryButtonStyle())
             Button(loc.t("backToMenu"), action: onMenu).buttonStyle(GhostButtonStyle())
@@ -99,6 +169,7 @@ struct ChallengeWinModalView: View {
     let bestTime: String
     let isNewBestTime: Bool
     let unlockedNext: Bool
+    let summary: TechniqueSummary
     let onNextLevel: () -> Void
     let onLevels: () -> Void
 
@@ -149,6 +220,8 @@ struct ChallengeWinModalView: View {
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.bgPanel2))
+
+            summary
 
             Button(loc.t("nextLevel"), action: onNextLevel).buttonStyle(PrimaryButtonStyle())
             Button(loc.t("backToLevels"), action: onLevels).buttonStyle(GhostButtonStyle())

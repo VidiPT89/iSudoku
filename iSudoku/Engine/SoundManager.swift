@@ -3,6 +3,7 @@ import Foundation
 import AppKit
 #else
 import AudioToolbox
+import UIKit
 #endif
 
 /// Sound feedback for digit entry / conflict / hint / win.
@@ -41,10 +42,10 @@ enum SoundManager {
         #endif
     }
 
-    static func digitEnter() { play(.digitEnter) }
-    static func conflict() { play(.conflict) }
-    static func hint() { play(.hint) }
-    static func win() { play(.win) }
+    static func digitEnter() { play(.digitEnter); Haptics.tap() }
+    static func conflict() { play(.conflict); Haptics.notify(success: false) }
+    static func hint() { play(.hint); Haptics.tap() }
+    static func win() { play(.win); Haptics.notify(success: true) }
 
     private static func play(_ effect: Effect) {
         guard isEnabled else { return }
@@ -56,4 +57,28 @@ enum SoundManager {
         AudioServicesPlaySystemSound(effect.id)
         #endif
     }
+}
+
+/// Vibration that goes with the sounds on iPhone, with its own on/off preference. No-op elsewhere.
+enum Haptics {
+    static let enabledKey = "isudoku-haptics"
+
+    #if os(iOS)
+    static var isSupported: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    private static var isEnabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+
+    static func tap() {
+        guard isEnabled else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    static func notify(success: Bool) {
+        guard isEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(success ? .success : .error)
+    }
+    #else
+    static let isSupported = false
+    static func tap() {}
+    static func notify(success: Bool) {}
+    #endif
 }

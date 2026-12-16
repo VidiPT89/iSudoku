@@ -1,28 +1,40 @@
 import Foundation
 
-/// Persists a single in-progress game so the player can resume exactly where they left off
-/// ("Continue" on the main menu).
+/// Persists one in-progress game per mode, so a challenge or the daily puzzle never replaces the
+/// game behind "Continue" on the main menu.
 enum SaveStore {
-    private static let key = "isudoku-save"
-
-    static func save(_ engine: GameEngine) {
-        guard !engine.isWon else { clear(); return }
-        guard let data = try? JSONEncoder().encode(engine.makeSnapshot()) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+    /// The classic key predates the other modes: version 1.0 also kept challenges there.
+    private static func key(_ mode: GameMode) -> String {
+        mode == .classic ? "isudoku-save" : "isudoku-save-\(mode.rawValue)"
     }
 
-    static func load() -> SudokuSnapshot? {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
+    static func save(_ engine: GameEngine) {
+        guard !engine.isWon else { clear(engine.mode); return }
+        write(engine.makeSnapshot())
+    }
+
+    private static func write(_ snapshot: SudokuSnapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        UserDefaults.standard.set(data, forKey: key(snapshot.mode))
+    }
+
+    static func load(_ mode: GameMode) -> SudokuSnapshot? {
+        guard let data = UserDefaults.standard.data(forKey: key(mode)) else { return nil }
         guard let snapshot = try? JSONDecoder().decode(SudokuSnapshot.self, from: data),
-              snapshot.isValid, snapshot.values != snapshot.solution else { clear(); return nil }
+              snapshot.mode == mode, snapshot.isValid, snapshot.values != snapshot.solution else { clear(mode); return nil }
         return snapshot
     }
 
-    static func hasSave() -> Bool {
-        load() != nil
+    static func clear(_ mode: GameMode) {
+        UserDefaults.standard.removeObject(forKey: key(mode))
     }
 
-    static func clear() {
-        UserDefaults.standard.removeObject(forKey: key)
+    /// Moves a challenge saved by version 1.0 out of the classic slot. Call once at launch.
+    static func migrate() {
+        guard let data = UserDefaults.standard.data(forKey: key(.classic)),
+              let snapshot = try? JSONDecoder().decode(SudokuSnapshot.self, from: data),
+              snapshot.mode == .challenge else { return }
+        if load(.challenge) == nil { write(snapshot) }
+        clear(.classic)
     }
 }

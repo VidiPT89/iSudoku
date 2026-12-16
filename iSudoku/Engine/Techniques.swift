@@ -4,8 +4,8 @@ import Foundation
 /// - singles: a digit with one possible cell in a box/row/column (hidden), or a cell with one
 ///   possible digit (naked);
 /// - eliminations: pointing (a box's candidates for a digit sit on one line), claiming (a line's
-///   candidates for a digit sit in one box), naked pairs and, the hardest, X-Wing (in two rows a
-///   digit fits only in the same two columns, or the transpose).
+///   candidates for a digit sit in one box) and naked pairs;
+/// - advanced eliminations: hidden pairs, naked triples, X-Wing, XY-Wing and Swordfish.
 /// Candidates are 9-bit masks (bit d = digit d); filled cells have mask 0.
 enum Techniques {
     private static let boxOrder: [SudokuUnit.Kind] = [.box, .row, .col]
@@ -63,7 +63,7 @@ enum Techniques {
     }
 
     /// First elimination up to `level` that removes at least one candidate, simplest first.
-    static func findElimination(_ masks: [Int], level: TechniqueLevel = .xWing) -> Elimination? {
+    static func findElimination(_ masks: [Int], level: TechniqueLevel = .advanced) -> Elimination? {
         var first: Elimination?
         forEachElimination(masks, level: level) { first = $0; return true }
         return first
@@ -71,7 +71,7 @@ enum Techniques {
 
     /// Every elimination up to `level` that removes at least one candidate, simplest first;
     /// `body` returns true to stop early.
-    static func forEachElimination(_ masks: [Int], level: TechniqueLevel = .xWing, _ body: (Elimination) -> Bool) {
+    static func forEachElimination(_ masks: [Int], level: TechniqueLevel = .advanced, _ body: (Elimination) -> Bool) {
         // Pointing: a box's candidates for a digit all sit on one row or column.
         for b in 0..<9 {
             let box = SudokuUnit.table[.box]![b]
@@ -126,34 +126,129 @@ enum Techniques {
                 }
             }
         }
-        if level >= .xWing { forEachXWing(masks, body) }
+        guard level >= .advanced else { return }
+        if forEachHiddenPair(masks, body) { return }
+        if forEachNakedTriple(masks, body) { return }
+        if forEachFish(masks, size: 2, body) { return }
+        if forEachXYWing(masks, body) { return }
+        _ = forEachFish(masks, size: 3, body)
     }
 
-    /// X-Wing: in two base lines a digit fits only on the same two cover lines, so it leaves the
-    /// rest of those cover lines.
-    private static func forEachXWing(_ masks: [Int], _ body: (Elimination) -> Bool) {
+    // The searches below return true when `body` asked to stop.
+
+    /// Hidden pair: two digits that fit only in the same two cells of a unit push every other
+    /// candidate out of those cells.
+    private static func forEachHiddenPair(_ masks: [Int], _ body: (Elimination) -> Bool) -> Bool {
+        for kind in boxOrder {
+            for n in 0..<9 {
+                let cells = SudokuUnit.table[kind]![n]
+                var positions = [Int](repeating: 0, count: 10)
+                for (at, i) in cells.enumerated() where masks[i] != 0 {
+                    for d in 1...9 where masks[i] & (1 << d) != 0 { positions[d] |= 1 << at }
+                }
+                for a in 1...8 where positions[a].nonzeroBitCount == 2 {
+                    for b in (a + 1)...9 where positions[b] == positions[a] {
+                        let pair = (0..<9).filter { positions[a] & (1 << $0) != 0 }.map { cells[$0] }
+                        let keep = (1 << a) | (1 << b)
+                        let cut = pair.filter { masks[$0] & ~keep != 0 }.map { Elimination.Removal(index: $0, bits: masks[$0] & ~keep) }
+                        let unit = SudokuUnit(kind: kind, index: n)
+                        if !cut.isEmpty, body(Elimination(kind: .hiddenPair, digits: [a, b], source: unit, target: unit, cells: pair, removals: cut)) { return true }
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    /// Naked triple: three cells of a unit that share three candidates between them.
+    private static func forEachNakedTriple(_ masks: [Int], _ body: (Elimination) -> Bool) -> Bool {
+        for kind in boxOrder {
+            for n in 0..<9 {
+                let cells = SudokuUnit.table[kind]![n]
+                let small = cells.filter { (2...3).contains(masks[$0].nonzeroBitCount) }
+                guard small.count >= 3 else { continue }
+                for a in 0..<(small.count - 2) {
+                    for b in (a + 1)..<(small.count - 1) where (masks[small[a]] | masks[small[b]]).nonzeroBitCount == 3 || masks[small[a]] == masks[small[b]] {
+                        for c in (b + 1)..<small.count {
+                            let union = masks[small[a]] | masks[small[b]] | masks[small[c]]
+                            guard union.nonzeroBitCount == 3 else { continue }
+                            let triple = [small[a], small[b], small[c]]
+                            let cut = cells.filter { !triple.contains($0) && masks[$0] & union != 0 }
+                                .map { Elimination.Removal(index: $0, bits: masks[$0] & union) }
+                            let unit = SudokuUnit(kind: kind, index: n)
+                            if !cut.isEmpty, body(Elimination(kind: .triple, digits: digits(of: union), source: unit, target: unit, cells: triple, removals: cut)) { return true }
+                        }
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    /// X-Wing (size 2) and Swordfish (size 3): in that many base lines a digit fits only on the
+    /// same number of cover lines, so it leaves the rest of those cover lines.
+    private static func forEachFish(_ masks: [Int], size: Int, _ body: (Elimination) -> Bool) -> Bool {
         for (baseKind, coverKind) in [(SudokuUnit.Kind.row, SudokuUnit.Kind.col), (.col, .row)] {
             let lines = SudokuUnit.table[baseKind]!
             for d in 1...9 {
                 let bit = 1 << d
                 // positions[line] = 9-bit mask of the cover lines where the digit can sit.
                 let positions = lines.map { cells in cells.indices.reduce(0) { masks[cells[$1]] & bit != 0 ? $0 | (1 << $1) : $0 } }
-                for a in 0..<9 where positions[a].nonzeroBitCount == 2 {
-                    for b in (a + 1)..<9 where positions[b] == positions[a] {
-                        let cover = (0..<9).filter { positions[a] & (1 << $0) != 0 }
-                        let cells = [a, b].flatMap { line in cover.map { lines[line][$0] } }
-                        let cut = cover.flatMap { SudokuUnit.table[coverKind]![$0] }
-                            .filter { !cells.contains($0) && masks[$0] & bit != 0 }
-                            .map { Elimination.Removal(index: $0, bits: bit) }
-                        if !cut.isEmpty {
-                            if body(Elimination(kind: .xWing, digits: [d], source: SudokuUnit(kind: baseKind, index: a),
-                                                target: SudokuUnit(kind: coverKind, index: cover[0]), cells: cells, removals: cut,
-                                                base: [a, b], cover: cover)) { return }
+                let usable = (0..<9).filter { (2...size).contains(positions[$0].nonzeroBitCount) }
+                guard usable.count >= size else { continue }
+
+                func report(_ base: [Int], _ union: Int) -> Bool {
+                    let cover = (0..<9).filter { union & (1 << $0) != 0 }
+                    let cells = base.flatMap { line in cover.map { lines[line][$0] } }.filter { masks[$0] & bit != 0 }
+                    let cut = cover.flatMap { SudokuUnit.table[coverKind]![$0] }
+                        .filter { !cells.contains($0) && masks[$0] & bit != 0 }
+                        .map { Elimination.Removal(index: $0, bits: bit) }
+                    guard !cut.isEmpty else { return false }
+                    return body(Elimination(kind: size == 2 ? .xWing : .swordfish, digits: [d], source: SudokuUnit(kind: baseKind, index: base[0]),
+                                            target: SudokuUnit(kind: coverKind, index: cover[0]), cells: cells, removals: cut, base: base, cover: cover))
+                }
+
+                for a in 0..<(usable.count - 1) {
+                    for b in (a + 1)..<usable.count {
+                        let two = positions[usable[a]] | positions[usable[b]]
+                        guard two.nonzeroBitCount <= size else { continue }
+                        if size == 2 {
+                            if report([usable[a], usable[b]], two) { return true }
+                            continue
+                        }
+                        for c in (b + 1)..<max(b + 1, usable.count) {
+                            let union = two | positions[usable[c]]
+                            if union.nonzeroBitCount == 3, report([usable[a], usable[b], usable[c]], union) { return true }
                         }
                     }
                 }
             }
         }
+        return false
+    }
+
+    /// XY-Wing: a pivot {x, y} sees one cell {x, z} and one cell {y, z}. Whichever digit the
+    /// pivot takes, one of the two wings is z, so z leaves every cell that sees both wings.
+    private static func forEachXYWing(_ masks: [Int], _ body: (Elimination) -> Bool) -> Bool {
+        for pivot in 0..<81 where masks[pivot].nonzeroBitCount == 2 {
+            let wings = peers[pivot].filter { masks[$0].nonzeroBitCount == 2 && (masks[$0] & masks[pivot]).nonzeroBitCount == 1 }
+            guard wings.count >= 2 else { continue }
+            for a in 0..<(wings.count - 1) {
+                for b in (a + 1)..<wings.count {
+                    let first = masks[wings[a]], second = masks[wings[b]]
+                    let z = first & second
+                    guard z.nonzeroBitCount == 1, z & masks[pivot] == 0, first != second else { continue }
+                    let cut = peers[wings[a]].filter { $0 != wings[b] && masks[$0] & z != 0 && peers[wings[b]].contains($0) }
+                        .map { Elimination.Removal(index: $0, bits: z) }
+                    guard !cut.isEmpty else { continue }
+                    let x = (first & ~z).trailingZeroBitCount, y = (second & ~z).trailingZeroBitCount
+                    let row = SudokuUnit(kind: .row, index: rowOf[pivot])
+                    if body(Elimination(kind: .xyWing, digits: [x, y, z.trailingZeroBitCount], source: row, target: row,
+                                        cells: [pivot, wings[a], wings[b]], removals: cut)) { return true }
+                }
+            }
+        }
+        return false
     }
 
     static func apply(_ elimination: Elimination, to masks: inout [Int]) {
@@ -164,7 +259,8 @@ enum Techniques {
     /// reason no longer holds (it depended on an elimination that was dropped).
     private static func replay(_ e: Elimination, on masks: inout [Int]) -> Bool {
         let bits = e.digits.reduce(0) { $0 | (1 << $1) }
-        if e.kind == .xWing {
+        switch e.kind {
+        case .xWing, .swordfish:
             // Each base line must still hold the digit, and only on the cover lines.
             let coverCells = e.cover.flatMap { SudokuUnit(kind: e.target.kind, index: $0).cells }
             let baseLines = e.base.map { SudokuUnit(kind: e.source.kind, index: $0).cells }
@@ -173,17 +269,28 @@ enum Techniques {
             let baseCells = Set(baseLines.joined())
             for i in coverCells where !baseCells.contains(i) { masks[i] &= ~bits }
             return true
-        }
-        let source = e.source.cells, target = e.target.cells
-        if e.kind == .pair {
+        case .pair, .triple:
             guard e.cells.allSatisfy({ masks[$0] != 0 && masks[$0] & ~bits == 0 }) else { return false }
-            for i in target where !e.cells.contains(i) { masks[i] &= ~bits }
+            for i in e.target.cells where !e.cells.contains(i) { masks[i] &= ~bits }
+            return true
+        case .hiddenPair:
+            guard e.cells.allSatisfy({ masks[$0] & bits != 0 }),
+                  e.source.cells.allSatisfy({ e.cells.contains($0) || masks[$0] & bits == 0 }) else { return false }
+            for i in e.cells { masks[i] &= bits }
+            return true
+        case .xyWing:
+            let x = 1 << e.digits[0], y = 1 << e.digits[1], z = 1 << e.digits[2]
+            let allowed = [x | y, x | z, y | z]
+            guard zip(e.cells, allowed).allSatisfy({ masks[$0] != 0 && masks[$0] & ~$1 == 0 }) else { return false }
+            for i in peers[e.cells[1]] where peers[e.cells[2]].contains(i) { masks[i] &= ~z }
+            return true
+        case .pointing, .claiming:
+            let source = e.source.cells, target = e.target.cells
+            let homes = source.filter { masks[$0] & bits != 0 }
+            guard homes.count >= 2, homes.allSatisfy(target.contains) else { return false }
+            for i in target where !source.contains(i) { masks[i] &= ~bits }
             return true
         }
-        let homes = source.filter { masks[$0] & bits != 0 }
-        guard homes.count >= 2, homes.allSatisfy(target.contains) else { return false }
-        for i in target where !source.contains(i) { masks[i] &= ~bits }
-        return true
     }
 
     private static func replay(_ chain: [Elimination], on grid: [Int]) -> [Int]? {
@@ -241,9 +348,10 @@ enum Techniques {
     }
 }
 
-/// Technique levels grade puzzles: singles < basic eliminations (pointing, claiming, pairs) < X-Wing.
+/// Technique levels grade puzzles: singles < basic eliminations (pointing, claiming, naked pairs)
+/// < advanced (hidden pairs, naked triples, X-Wing, XY-Wing, Swordfish).
 enum TechniqueLevel: Int, Comparable {
-    case singles, basic, xWing
+    case singles, basic, advanced
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
@@ -278,7 +386,7 @@ struct SingleStep: Equatable {
 }
 
 struct Elimination: Equatable {
-    enum Kind { case pointing, claiming, pair, xWing }
+    enum Kind { case pointing, claiming, pair, hiddenPair, triple, xWing, xyWing, swordfish }
     struct Removal: Equatable {
         let index: Int
         let bits: Int
@@ -289,7 +397,7 @@ struct Elimination: Equatable {
     let target: SudokuUnit
     let cells: [Int]
     let removals: [Removal]
-    /// X-Wing only: the two base lines (of `source.kind`) and the two cover lines (of `target.kind`).
+    /// X-Wing and Swordfish only: the base lines (of `source.kind`) and the cover lines (of `target.kind`).
     var base: [Int] = []
     var cover: [Int] = []
 }

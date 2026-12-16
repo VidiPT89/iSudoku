@@ -7,8 +7,8 @@ configs:
 settings:
   base:
     DEVELOPMENT_TEAM: S769436W24
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "5"
 targets:
   iSudoku-iOS:
     type: application
@@ -34,6 +34,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        CFBundleLocalizations: [en, pt-PT]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vidi.iSudoku
@@ -56,6 +57,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        CFBundleLocalizations: [en, pt-PT]
         LSApplicationCategoryType: "public.app-category.puzzle-games"
         NSHumanReadableCopyright: "Copyright © 2026 David Arsénio Martins"
     settings:
@@ -68,3 +70,37 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: true
         GENERATE_INFOPLIST_FILE: false
+
+  iSudoku-iOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: UITests
+      # The tests deal the same daily puzzle as the app, to solve it by tapping.
+      - path: iSudoku/Models
+      - path: iSudoku/Engine/Challenge.swift
+      - path: iSudoku/Engine/Daily.swift
+      - path: iSudoku/Engine/SudokuGenerator.swift
+      - path: iSudoku/Engine/SudokuSolver.swift
+      - path: iSudoku/Engine/Techniques.swift
+    dependencies:
+      - target: iSudoku-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vidi.iSudoku.uitests
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+schemes:
+  iSudoku-iOS:
+    build:
+      targets:
+        iSudoku-iOS: all
+    test:
+      targets: [iSudoku-iOSUITests]
+  iSudoku-macOS:
+    build:
+      targets:
+        iSudoku-macOS: all

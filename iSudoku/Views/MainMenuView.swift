@@ -1,36 +1,5 @@
 import SwiftUI
 
-struct LangToggle: View {
-    @EnvironmentObject var loc: Localization
-
-    var body: some View {
-        Button(action: { withAnimation(.easeOut(duration: 0.2)) { loc.toggle() } }) {
-            HStack(spacing: 10) {
-                Text("PT")
-                    .foregroundColor(loc.lang == .pt ? Theme.bg : Theme.textDim)
-                Text("EN")
-                    .foregroundColor(loc.lang == .en ? Theme.bg : Theme.textDim)
-            }
-            .font(.system(size: 12, weight: .bold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(
-                ZStack {
-                    Capsule().fill(Theme.bgPanel2).overlay(Capsule().stroke(Theme.borderStrong, lineWidth: 1))
-                    GeometryReader { geo in
-                        Capsule()
-                            .fill(Theme.accent)
-                            .frame(width: geo.size.width / 2 - 4)
-                            .offset(x: loc.lang == .pt ? 2 : geo.size.width / 2 + 2, y: 2)
-                            .frame(height: geo.size.height - 4)
-                    }
-                }
-            )
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct DifficultyPicker: View {
     @EnvironmentObject var loc: Localization
     @Binding var selected: Difficulty
@@ -47,7 +16,9 @@ struct DifficultyPicker: View {
                 option(.easy, label: loc.t("easy"))
                 option(.medium, label: loc.t("medium"))
                 option(.hard, label: loc.t("hard"))
+                option(.expert, label: loc.t("expert"))
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge) // four options have to share one line
             .padding(3)
             .background(Capsule().fill(Theme.bgPanel).overlay(Capsule().stroke(Theme.border, lineWidth: 1)))
         }
@@ -58,20 +29,28 @@ struct DifficultyPicker: View {
             Text(label)
                 .font(.system(.subheadline, weight: .medium))
                 .foregroundColor(selected == value ? Theme.bg : Theme.textFaint)
-                .padding(.horizontal, 14)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(Capsule().fill(selected == value ? Theme.accent : Color.clear))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected == value ? .isSelected : [])
     }
 }
 
 struct MainMenuView: View {
     @EnvironmentObject var loc: Localization
     let hasSave: Bool
+    let dailyDone: Bool
+    let streak: Int
     @Binding var selectedDifficulty: Difficulty
     let onPlay: () -> Void
     let onContinue: () -> Void
+    let onDaily: () -> Void
+    let onStats: () -> Void
+    let onSettings: () -> Void
     let onChallenges: () -> Void
     let onAcademy: () -> Void
     let onHowToPlay: () -> Void
@@ -79,8 +58,6 @@ struct MainMenuView: View {
     var body: some View {
         ZStack {
             BackgroundGlow()
-
-
 
             GeometryReader { geometry in
               ScrollView {
@@ -106,16 +83,40 @@ struct MainMenuView: View {
                 VStack(spacing: 12) {
                     if hasSave {
                         Button(loc.t("continueGame"), action: onContinue)
+                            .buttonStyle(PrimaryButtonStyle())
+                        Button(loc.t("play"), action: onPlay)
                             .buttonStyle(SecondaryButtonStyle())
+                    } else {
+                        Button(loc.t("play"), action: onPlay)
+                            .buttonStyle(PrimaryButtonStyle())
                     }
-                    Button(loc.t("play"), action: onPlay)
-                        .buttonStyle(PrimaryButtonStyle())
+                    Button(action: onDaily) {
+                        HStack(spacing: 8) {
+                            Image(systemName: dailyDone ? "checkmark.circle.fill" : "calendar")
+                                .foregroundColor(dailyDone ? Theme.ok : Theme.accent)
+                            Text(loc.t("daily"))
+                            if streak > 0 {
+                                Label("\(streak)", systemImage: "flame.fill")
+                                    .labelStyle(.titleAndIcon)
+                                    .font(.system(.subheadline, weight: .bold))
+                                    .foregroundColor(Theme.accent)
+                            }
+                        }
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityLabel(loc.t("daily"))
+                    .accessibilityValue(loc.t(dailyDone ? "dailyDoneShort" : "dailyNotDone") + (streak > 0 ? ", \(loc.t("streak")): \(streak)" : ""))
                     Button(loc.t("academy"), action: onAcademy)
                         .buttonStyle(SecondaryButtonStyle())
                     Button(loc.t("challenges"), action: onChallenges)
                         .buttonStyle(SecondaryButtonStyle())
-                    Button(loc.t("howToPlay"), action: onHowToPlay)
-                        .buttonStyle(GhostButtonStyle())
+                    HStack(spacing: 12) {
+                        Button(loc.t("stats"), action: onStats)
+                            .buttonStyle(GhostButtonStyle())
+                        Button(loc.t("howToPlay"), action: onHowToPlay)
+                            .buttonStyle(GhostButtonStyle())
+                    }
+                    .frame(maxWidth: 340)
                 }
                 .padding(.top, 10)
 
@@ -123,14 +124,15 @@ struct MainMenuView: View {
                 FooterCredits()
                }
                .padding(.horizontal, 24)
-               .padding(.top, 64)
+               .padding(.top, 24)
                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
               }
             }
             VStack {
                 HStack {
                     Spacer()
-                    LangToggle().padding(.top, 18).padding(.trailing, 18)
+                    CircleIconButton(systemName: "gearshape.fill", label: loc.t("settings"), action: onSettings)
+                        .padding(.top, 14).padding(.trailing, 16)
                 }
                 Spacer()
             }

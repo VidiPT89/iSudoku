@@ -4,6 +4,8 @@ struct NumberPadView: View {
     @EnvironmentObject var loc: Localization
     let remainingCounts: [Int]
     let notesMode: Bool
+    /// Digit being held in "digit first" play.
+    var armedDigit: Int? = nil
     let onDigit: (Int) -> Void
     let onErase: () -> Void
 
@@ -28,18 +30,20 @@ struct NumberPadView: View {
     }
 
     private func key(_ digit: Int) -> some View {
-        let disabled = !notesMode && remainingCounts[digit - 1] <= 0
+        let armed = armedDigit == digit
+        let disabled = !notesMode && !armed && remainingCounts[digit - 1] <= 0
         return Button(action: { onDigit(digit) }) {
             Text("\(digit)")
                 .font(.system(.title3, design: .rounded, weight: .medium))
-                .foregroundColor(disabled ? Theme.textFaint : (notesMode ? Theme.accentLight : Theme.text))
+                .foregroundColor(armed ? Theme.bg : disabled ? Theme.textFaint : (notesMode ? Theme.accentLight : Theme.text))
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 48)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Theme.bgPanel2))
+                .background(RoundedRectangle(cornerRadius: 8).fill(armed ? Theme.accent : Theme.bgPanel2))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(notesMode ? Theme.accent.opacity(0.6) : Theme.border, style: StrokeStyle(lineWidth: 1, dash: notesMode ? [3, 3] : [])))
         }
         .buttonStyle(.plain)
         .keyboardShortcut(KeyEquivalent(Character("\(digit)")), modifiers: [])
         .disabled(disabled)
+        .accessibilityAddTraits(armed ? .isSelected : [])
     }
 }

@@ -5,7 +5,9 @@ enum AcademyTests {
     static var checks = 0
     static func check(_ condition: @autoclosure () -> Bool, _ message: String, line: Int = #line) {
         checks += 1
-        precondition(condition(), "Line \(line): \(message)")
+        if condition() { return }
+        print("FAILED, line \(line): \(message)") // -O strips precondition messages
+        exit(1)
     }
 
     static func main() {
@@ -59,6 +61,12 @@ enum AcademyTests {
         check(Lesson.practising(pointingHint) == .pointing, "hint maps to its hardest technique")
         check(Lesson.practising(HintPlan(index: 0, digit: 1, technique: .wrong, unit: nil, eliminations: [], highlight: [])) == nil, "wrong-digit hint has no lesson")
 
+        let easy = Lesson.needed(for: SudokuGenerator.generate(.easy).given)
+        check(!easy.isEmpty && easy.allSatisfy(\.isSingle), "easy puzzles need singles only")
+        let hard = Lesson.needed(for: SudokuGenerator.generate(.hard).given)
+        check(hard.contains { !$0.isSingle } && !hard.contains(where: \.needsSparseBoard), "hard puzzles need basic eliminations")
+        check(Set(Lesson.allCases.compactMap { $0.eliminationKind.map { "\($0)" } }).count == 8, "a lesson for every elimination")
+
         let key = "isudoku-academy"
         let store = AcademyStore()
         UserDefaults.standard.set(Data("{\"records\":{\"bogus\":{\"solved\":1,\"firstTry\":1},\"xWing\":{\"solved\":1,\"firstTry\":4}}}".utf8), forKey: key)
@@ -67,7 +75,7 @@ enum AcademyTests {
         check(store.load() == progress, "progress roundtrip")
         UserDefaults.standard.removeObject(forKey: key)
 
-        Localization.shared.lang = .en
+        Localization.shared.choice = .en
         for lesson in Lesson.allCases {
             for suffix in ["Name", "Idea", "Task"] {
                 let key = "lesson_\(lesson.rawValue)_\(suffix)"

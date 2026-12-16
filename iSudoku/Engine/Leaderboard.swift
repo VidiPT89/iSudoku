@@ -7,19 +7,29 @@ import Foundation
 struct LeaderboardEntry: Codable, Equatable {
     var bestTimeSeconds: Double?
     var bestHints: Int?
+    /// Counted since version 1.1; nil in records saved before it.
+    var wins: Int?
+    var totalSeconds: Double?
+
+    var averageSeconds: Double? {
+        guard let wins, wins > 0, let totalSeconds else { return nil }
+        return totalSeconds / Double(wins)
+    }
 }
 
 enum Leaderboard {
     private static let key = "isudoku-leaderboard"
 
-    private static func loadAll() -> [String: LeaderboardEntry] {
+    static func loadAll() -> [String: LeaderboardEntry] {
         guard let data = UserDefaults.standard.data(forKey: key),
               let decoded = try? JSONDecoder().decode([String: LeaderboardEntry].self, from: data)
         else { return [:] }
         return decoded.mapValues { entry in
             LeaderboardEntry(
                 bestTimeSeconds: entry.bestTimeSeconds.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil },
-                bestHints: entry.bestHints.flatMap { $0 >= 0 ? $0 : nil }
+                bestHints: entry.bestHints.flatMap { $0 >= 0 ? $0 : nil },
+                wins: entry.wins.flatMap { (0..<1_000_000_000).contains($0) ? $0 : nil },
+                totalSeconds: entry.totalSeconds.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
             )
         }
     }
@@ -50,9 +60,11 @@ enum Leaderboard {
             newBestHints = true
         }
 
+        current.wins = (current.wins ?? 0) + 1
+        current.totalSeconds = (current.totalSeconds ?? 0) + timeSeconds
+
         all[difficulty.rawValue] = current
         saveAll(all)
         return (current, newBestTime, newBestHints)
     }
-
 }

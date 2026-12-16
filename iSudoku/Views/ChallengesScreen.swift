@@ -7,14 +7,19 @@ import SwiftUI
 struct ChallengesScreen: View {
     @EnvironmentObject var loc: Localization
     let progress: ChallengeProgress
+    /// Level left unfinished, offered first.
+    let savedLevel: Int?
+    let onContinue: () -> Void
     let onBack: () -> Void
     let onPickLevel: (Int) -> Void
 
     // Oldest level kept on screen; only ever walked backwards by "show earlier".
     @State private var windowStart: Int
 
-    init(progress: ChallengeProgress, onBack: @escaping () -> Void, onPickLevel: @escaping (Int) -> Void) {
+    init(progress: ChallengeProgress, savedLevel: Int?, onContinue: @escaping () -> Void, onBack: @escaping () -> Void, onPickLevel: @escaping (Int) -> Void) {
         self.progress = progress
+        self.savedLevel = savedLevel
+        self.onContinue = onContinue
         self.onBack = onBack
         self.onPickLevel = onPickLevel
         _windowStart = State(initialValue: max(1, progress.highestUnlocked - challengeLevelsBehind + 1))
@@ -38,6 +43,14 @@ struct ChallengesScreen: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 8)
+
+                if let savedLevel {
+                    Button(loc.fill("continueLevel", ["n": "\(savedLevel)"]), action: onContinue)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .padding(.horizontal, 24)
+                        .padding(.top, 6)
+                        .padding(.bottom, 12)
+                }
 
                 if windowStart > 1 {
                     Button(loc.t("showEarlier")) {

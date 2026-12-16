@@ -1,33 +1,75 @@
 import SwiftUI
 
-/// Graphite and muted amber, shared with SudokuWeb. Semantic tokens keep
+/// Player's choice in Settings; `system` follows the device.
+enum Appearance: String, CaseIterable {
+    case system, light, dark
+    static let key = "isudoku-appearance"
+
+    #if os(macOS)
+    var nsAppearance: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
+    #else
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+    #endif
+}
+
+/// Graphite and muted amber, with a warm paper variant for light mode. Semantic tokens keep
 /// selection, candidates and conflicts distinct from decorative surfaces.
 enum Theme {
-    static let bg = Color(red: 20 / 255.0, green: 23 / 255.0, blue: 22 / 255.0)
-    static let bgPanel = Color(red: 25 / 255.0, green: 29 / 255.0, blue: 27 / 255.0)
-    static let bgPanel2 = Color(red: 32 / 255.0, green: 38 / 255.0, blue: 34 / 255.0)
-    static let border = Color(red: 226 / 255.0, green: 232 / 255.0, blue: 240 / 255.0).opacity(0.14)
-    static let borderStrong = Color(red: 226 / 255.0, green: 232 / 255.0, blue: 240 / 255.0).opacity(0.38)
-    static let text = Color(red: 240 / 255.0, green: 241 / 255.0, blue: 233 / 255.0)
-    static let textDim = Color(red: 180 / 255.0, green: 188 / 255.0, blue: 179 / 255.0)
-    static let textFaint = Color(red: 141 / 255.0, green: 153 / 255.0, blue: 143 / 255.0)
-    static let accent = Color(red: 232 / 255.0, green: 184 / 255.0, blue: 109 / 255.0)
-    static let accentLight = Color(red: 245 / 255.0, green: 206 / 255.0, blue: 144 / 255.0)
-    static let accentDark = Color(red: 201 / 255.0, green: 149 / 255.0, blue: 72 / 255.0)
-    static let accentGlow = Color(red: 0xf9 / 255.0, green: 0x9c / 255.0, blue: 0x00 / 255.0).opacity(0.12)
-    static let danger = Color(red: 255 / 255.0, green: 140 / 255.0, blue: 135 / 255.0)
-    static let ok = Color(red: 0x22 / 255.0, green: 0xc5 / 255.0, blue: 0x5e / 255.0)
+    static let bg = dynamic(light: 0xF7F5EE, dark: 0x141716)
+    static let bgPanel = dynamic(light: 0xEFEDE3, dark: 0x191D1B)
+    static let bgPanel2 = dynamic(light: 0xFFFFFF, dark: 0x202622)
+    static let border = dynamic(light: 0x1E2421, dark: 0xE2E8F0, alpha: 0.14)
+    static let borderStrong = dynamic(light: 0x1E2421, dark: 0xE2E8F0, alpha: 0.38)
+    static let text = dynamic(light: 0x1E2421, dark: 0xF0F1E9)
+    static let textDim = dynamic(light: 0x4D574F, dark: 0xB4BCB3)
+    static let textFaint = dynamic(light: 0x626B63, dark: 0x8D998F)
+    static let accent = dynamic(light: 0x8A5A0C, dark: 0xE8B86D)
+    static let accentLight = dynamic(light: 0x7A4A00, dark: 0xF5CE90)
+    static let accentDark = dynamic(light: 0xA06A18, dark: 0xC99548)
+    static let accentGlow = accent.opacity(0.12)
+    static let danger = dynamic(light: 0xB3261E, dark: 0xFF8C87)
+    static let ok = dynamic(light: 0x1B7A3D, dark: 0x22C55E)
 
     // Sudoku-specific
     static let givenDigit = text
     static let userDigit = accentLight
-    static let selectedCellBg = Color(red: 85 / 255.0, green: 71 / 255.0, blue: 47 / 255.0)
-    static let peerHighlightBg = Color(red: 40 / 255.0, green: 51 / 255.0, blue: 43 / 255.0)
-    static let sameNumberHighlightBg = Color(red: 65 / 255.0, green: 67 / 255.0, blue: 50 / 255.0)
-    static let conflictBg = Color(red: 73 / 255.0, green: 46 / 255.0, blue: 43 / 255.0)
+    static let selectedCellBg = dynamic(light: 0xF3DCAE, dark: 0x55472F)
+    static let peerHighlightBg = dynamic(light: 0xE8EDDF, dark: 0x28332B)
+    static let sameNumberHighlightBg = dynamic(light: 0xE6DEB8, dark: 0x414332)
+    static let conflictBg = dynamic(light: 0xF8D9D5, dark: 0x492E2B)
     static let conflictText = danger
     static let noteText = textDim
 
     static let radius: CGFloat = 10
     static let ease: Animation = .timingCurve(0.22, 1, 0.36, 1, duration: 0.35)
+
+    private static func dynamic(light: UInt32, dark: UInt32, alpha: CGFloat = 1) -> Color {
+        func parts(_ hex: UInt32) -> (CGFloat, CGFloat, CGFloat) {
+            (CGFloat(hex >> 16 & 0xFF) / 255, CGFloat(hex >> 8 & 0xFF) / 255, CGFloat(hex & 0xFF) / 255)
+        }
+        let l = parts(light), d = parts(dark)
+        #if os(macOS)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            let c = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? d : l
+            return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: alpha)
+        })
+        #else
+        return Color(uiColor: UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? d : l
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: alpha)
+        })
+        #endif
+    }
 }
